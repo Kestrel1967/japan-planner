@@ -37,6 +37,8 @@ var WATCH = SOURCES.map(function (s) { return s.sheet; }).concat(['Hotels', 'Day
 
 /** Run this once (and again any time - it never deletes your data). Builds or updates the tabs and the passcode. */
 function setup() {
+  // Google lets people tick permissions one by one. If one is missing, this stops here and asks again (all boxes must be ticked).
+  if (ScriptApp.requireAllScopes) ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   migrate_(ss);
 
