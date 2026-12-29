@@ -441,7 +441,7 @@ function hotels_(ss) {
 
 // ---------------------------------------------------------------- where the places are
 // A row with a Google Maps link gets its position (hidden column _geo) and, inside Japan, its address in Japanese when that box is empty.
-// _geo = "lat,lng | link | the address written by this script". A new link is read again; an address you typed yourself is never replaced.
+// _geo = "lat,lng | link | the address written by this script | version of this reading". A new link is read again; an address you typed yourself is never replaced.
 // The links are opened without holding the lock, so the phones never wait for this.
 var PLACE_TABS = ['Hotels', 'Places', 'Food', 'Attractions', 'Shopping', 'Transport', 'Emergency'], AJ = 'Address (Japanese)';
 function fillPlaces_(ss, ms) {
@@ -451,7 +451,7 @@ function fillPlaces_(ss, ms) {
     if (!t || t.heads.indexOf(GEO) < 0 || t.heads.indexOf('Map link') < 0) return;
     t.rows.forEach(function (r) {
       var link = String(r.v['Map link'] || '').trim(), g = geoOf_(r.v[GEO]);
-      if (isMap_(link) && /^https?:\/\//i.test(link) && g.link !== link) todo.push({ tab: name, id: r.id, link: link });
+      if (isMap_(link) && /^https?:\/\//i.test(link) && (g.link !== link || (g.addr && !jpGood_(g.addr) && g.ver !== '2'))) todo.push({ tab: name, id: r.id, link: link });
     });
   });
   for (var i = 0; i < todo.length && failed < 6 && Date.now() < stop; i++) {
@@ -466,7 +466,7 @@ function fillPlaces_(ss, ms) {
   }
   return { done: done, left: todo.length - done, why: why };
 }
-function geoOf_(s) { var a = String(s || '').split(' | '); return { at: a[0] || '', link: a[1] || '', addr: a[2] || '' }; }
+function geoOf_(s) { var a = String(s || '').split(' | '); return { at: a[0] || '', link: a[1] || '', addr: a[2] || '', ver: a[3] || '' }; }
 function savePlace_(ss, x, p) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return false;
@@ -475,7 +475,7 @@ function savePlace_(ss, x, p) {
     if (!r || String(r.v['Map link'] || '').trim() !== x.link) return false;      // changed or deleted meanwhile
     var old = geoOf_(r.v[GEO]), now = r.v[AJ] || '', ac = t.heads.indexOf(AJ), mine = !now || (old.addr && now === old.addr);
     if (ac >= 0 && mine && now !== p.addr) t.sh.getRange(r.r, ac + 1).setValue(clean_(p.addr));
-    t.sh.getRange(r.r, t.heads.indexOf(GEO) + 1).setValue([p.at, x.link, mine ? p.addr : ''].join(' | '));
+    t.sh.getRange(r.r, t.heads.indexOf(GEO) + 1).setValue([p.at, x.link, mine ? p.addr : '', '2'].join(' | '));
     return true;
   } finally { lock.releaseLock(); }
 }
@@ -509,15 +509,19 @@ function readPlace_(link) {
     at = [best.geometry.location.lat, best.geometry.location.lng];
     if (inJapan_(at) && isAddr_(best)) addr = jpAddr_(best);
   }
-  if (!addr && inJapan_(at)) {
+  if (!jpGood_(addr) && inJapan_(at)) {            // none, or half in English: take the address of that spot
     var b = Maps.newGeocoder().setLanguage('ja').reverseGeocode(at[0], at[1]);
     if (b && b.status && b.status !== 'OK' && b.status !== 'ZERO_RESULTS') throw new Error('address search answered ' + b.status);
-    var hit = ((b && b.results) || []).filter(isAddr_)[0];
-    addr = hit ? jpAddr_(hit) : '';
+    var near = ((b && b.results) || []).filter(isAddr_).map(jpAddr_);
+    addr = near.filter(jpGood_)[0] || addr || near[0] || '';
   }
   return { at: (+at[0]).toFixed(6) + ',' + (+at[1]).toFixed(6), addr: addr };
 }
 function isAddr_(y) { return !!y.formatted_address && (y.types || []).indexOf('plus_code') < 0 && !/^[0-9A-Z]{4,8}\+/.test(y.formatted_address); }
+function jpGood_(a) {                              // a Japanese address a driver can read; a building's name may be in English
+  var m = /^(?:〒?\s*\d{3}-?\d{4}\s*)?(\S+)/.exec(String(a || ''));
+  return !!m && /^[^A-Za-z]{2,4}[都道府県]/.test(m[1]);
+}
 function jpAddr_(y) { return String(y.formatted_address).replace(/^日本[、,]\s*/, '').replace(/\s+/g, ' ').trim(); }
 function pointFromUrl_(u) {
   var m = /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(u) || /[?&](?:q|ll|query|center|destination)=(?:loc:)?(-?\d+\.\d+)(?:,|%2C)\+?(?:%20)?(-?\d+\.\d+)/i.exec(u) ||

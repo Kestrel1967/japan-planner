@@ -30,6 +30,9 @@ redirects[M + 'ueno'] = 'https://consent.google.com/ml?continue=' + encodeURICom
 { const long = G + 'Test+Park,+2+Chome-1-30+Yutakacho,+Tokyo+142-0042,+%D7%99%D7%A4%D7%9F%E2%80%AD/data=!4m2!3m1!1s0x1:0x2!18m1!1e1?utm_source=mstt_1&entry=gps';
   redirects[M + 'park'] = long; pages[long] = 429; places['Test Park, 2 Chome-1-30 Yutakacho, Tokyo 142-0042, Japan'] = [35.61, 139.72, '日本、〒142-0042 東京都品川区豊町２丁目１−３０']; }
 add(old, 'Places', 'p2', { 'Place name': 'Test Park', 'Map link': M + 'park' });
+// Google's search echoes half of the address in English: the address of that spot is used instead
+redirects[M + 'inn'] = G + 'Inn,+1,+5-chome-1-25+Minamiaoyama,+Tokyo+107-0062/data=!4m2'; places['Inn, 1, 5-chome-1-25 Minamiaoyama, Tokyo 107-0062'] = [35.66, 139.71, '日本、〒107-0062 Tokyo, 港区Minamiaoyama, 5-chome−１−２５ １'];
+add(old, 'Hotels', 'h2', { 'Hotel name': 'Inn', 'Map link': M + 'inn' });
 redirects[M + 'soba'] = G + 'Nowhere+Soba/data=!4m2'; redirects[M + 'down'] = 'DOWN';
 
 { const p = ss.getSheetByName('Places'), c = p.cells[0].indexOf('Planned day') + 1; p.fmt[c] = 'date'; p.cells[1][c - 1] = { serial: '46487', shown: '2027-04-10' }; }   // typed in the sheet: a real date
@@ -75,4 +78,9 @@ post(ctx, { key, action: 'push', ops: [{ sheet: 'Shopping', rid: 's9', isNew: tr
 assert.strictEqual(R('Shopping', 's9')['Shop category'], 'Gift'); assert.strictEqual(R('Shopping', 's4')['Product type'], 'Clothes');
 // a row emptied by hand is gone even though its hidden position is still there
 post(ctx, { key, action: 'push', ops: [{ sheet: 'Food', rid: 'f2', v: { Name: '', 'Map link': '' } }] }); assert(!post(ctx, { key, action: 'pull' }).data.sheets.Food.some(r => r.id === 'f2'));
+assert.strictEqual(R('Hotels', 'h2')['Address (Japanese)'], '〒100-0001 東京都千代田区テスト35.66');
+// a half-English address from an earlier reading is read once more; good ones are not
+{ const t = T('Hotels'), i = t.cells.findIndex(r => r && r.includes('h2')) + 1, half = '〒107-0062 Tokyo, 港区Minamiaoyama'; t._set(i, t.heads().indexOf('Address (Japanese)') + 1, half); t._set(i, t.heads().indexOf('_geo') + 1, '35.66,139.71 | ' + M + 'inn | ' + half); }
+ctx._fetched.length = 0; ctx.timer(); assert.deepStrictEqual(ctx._fetched, [M + 'inn']); assert(/東京都/.test(R('Hotels', 'h2')['Address (Japanese)'])); ctx._fetched.length = 0; ctx.timer(); assert.strictEqual(ctx._fetched.length, 0);
+['東京都中野区', '〒142-0042 東京都品川区豊町２丁目１−３０ 品川区立戸越公園', '〒542-0074 大阪府大阪市中央区千日前１丁目９−２０ 千日前ビル 1F', '北海道札幌市', '神奈川県横浜市', '〒144-0041 東京都大田区羽田空港羽田空港 (HND)'].forEach(a => assert(ctx.jpGood_(a), a));
 console.log('V3.0 SHEET TESTS PASSED');
