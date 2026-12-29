@@ -30,7 +30,7 @@ shared Google Sheet. No app store, no sign-in on the phones - just a passcode ty
 2. "uploading an existing file": drag in **all files from this folder** (not the folder itself), Commit.
 3. Open `config.js` in the repository, click the pencil, paste the Web app URL between the quotes, Commit.
    Do **not** put the passcode there.
-4. Settings > Pages > Source: "Deploy from a branch", Branch `main`, folder `/ (root)`, Save.
+4. Settings > Pages > Source: **GitHub Actions**. The file `.github/workflows/pages.yml` publishes `main` as the app and `preview` as the test app (`/preview/`).
 5. After a minute the app is at `https://YOUR-NAME.github.io/japan-planner/`.
 
 ## On each phone
@@ -58,11 +58,16 @@ Food, Places, Hotels and so on, with the name and link already filled in.
   If the shortcut asks "Allow to connect to script.google.com?", choose Always Allow.
 
 ## Using it
-- **Days:** each day has boxes for Morning, Afternoon, Evening, Food, Transport and Hotel. Tap **+** to add an item:
-  pick one you already saved in another section from the dropdown, or type your own name, hour, Google Maps link and website.
-  In the Google Sheet these items live in the **Day plan** tab (one row per item).
-- The pill at the top right shows "Saved", "Saving…" or "N waiting". Waiting changes are kept on the
-  phone and sent automatically when there is internet again.
+- **Days:** one day on one screen: Morning, Afternoon, Evening, Food plans, the hotel, transport, tickets, expenses and notes.
+  Tap a box to see its items or add one: pick something you already saved, or type your own.
+- **Itinerary:** every day in hour order. Everything with a date in Places, Food, Shopping, Attractions, Transport or Flights appears by itself.
+  Tap an item for its quick view.
+- **Show the driver:** the yellow taxi button in "Sleeping at", or the button in an item's quick view, shows the address in big Japanese letters.
+  The sheet's script fills **Address (Japanese)** from the Map link within about 15 minutes; an address you type yourself is never replaced.
+- **Tap the dark strip above a form** to save and close (with Undo). With no change it just closes. Cancel throws the changes away.
+- **No internet:** the app opens from the copy on the phone and everything can be viewed and changed. The pill at the top right shows
+  "Offline" and how old the data is, or "N waiting"; waiting changes are sent by themselves when there is internet again.
+- **Update ready** in the pill: a new version of the app was downloaded. Tap it to use it now, or it is used the next time the app is opened from closed.
 - If you both change different fields of the same item, both changes are kept. Same field: the later one wins.
 - You see the other phone's changes when you open the app, tap the pill, or after a couple of minutes.
 
@@ -70,12 +75,12 @@ Food, Places, Hotels and so on, with the name and link already filled in.
 - Fine: typing in cells, adding rows at the bottom, sorting, adding dropdown options in the **Lists** tab
   (type your cities there).
 - Dates are written as `2027-04-15`, times as `14:30`.
-- Do not rename tabs or column titles, and leave the hidden `_id` column alone.
+- Do not rename tabs or column titles, and leave the hidden `_id` and `_geo` columns alone.
 
 ## Security
 - Anyone who has the app address **and** the passcode can read and change the trip data. Share the passcode
   privately. To change it, type a new one in `_App` cell B1; both phones will ask again.
-- The script runs under your Google account but can only reach this one spreadsheet.
+- The script runs under your Google account and can only change this one spreadsheet. It also opens the Google Maps links in it, to read names and addresses.
 - Do not store passport or card numbers in it.
 
 ## Changing the script later
@@ -84,5 +89,5 @@ Running `setup` again is safe; it never deletes data.
 
 ## Files
 `index.html` page · `style.css` looks · `app.js` screens · `api.js` talks to the Google Sheet · `schema.js` tabs and columns ·
-`config.js` the web app address · `xl.js` + `fflate.js` (MIT) + `template.js` build the Excel copy · `sw.js` offline start ·
+`config.js` the web app address · `xl.js` + `fflate.js` (MIT) + `template.js` build the Excel copy · `sw.js` offline start and app updates ·
 icons and `manifest.webmanifest` for the Home Screen · `Code.gs` goes into the Google Sheet (not used by the page itself).

@@ -251,6 +251,12 @@
      180
     ],
     [
+     "Address (Japanese)",
+     "t",
+     "",
+     220
+    ],
+    [
      "Visited?",
      "t",
      "Yes / No",
@@ -267,6 +273,12 @@
      "t",
      "",
      280
+    ],
+    [
+     "_geo",
+     "t",
+     "",
+     120
     ]
    ]
   },
@@ -389,6 +401,12 @@
      180
     ],
     [
+     "Address (Japanese)",
+     "t",
+     "",
+     220
+    ],
+    [
      "Visited?",
      "t",
      "Yes / No",
@@ -405,6 +423,12 @@
      "t",
      "",
      280
+    ],
+    [
+     "_geo",
+     "t",
+     "",
+     120
     ]
    ]
   },
@@ -591,6 +615,12 @@
      "t",
      "",
      150
+    ],
+    [
+     "Gate",
+     "t",
+     "",
+     90
     ],
     [
      "Booking ref (PNR)",
@@ -801,6 +831,12 @@
      "t",
      "",
      280
+    ],
+    [
+     "_geo",
+     "t",
+     "",
+     120
     ]
    ]
   },
@@ -851,6 +887,18 @@
      130
     ],
     [
+     "Map link",
+     "t",
+     "",
+     220
+    ],
+    [
+     "Address (Japanese)",
+     "t",
+     "",
+     220
+    ],
+    [
      "Departs",
      "t",
      "",
@@ -879,6 +927,12 @@
      "t",
      "",
      150
+    ],
+    [
+     "Car / seat",
+     "t",
+     "",
+     120
     ],
     [
      "Seat reservation needed?",
@@ -933,6 +987,12 @@
      "t",
      "",
      280
+    ],
+    [
+     "_geo",
+     "t",
+     "",
+     120
     ]
    ]
   },
@@ -989,6 +1049,18 @@
      180
     ],
     [
+     "Map link",
+     "t",
+     "",
+     220
+    ],
+    [
+     "Address (Japanese)",
+     "t",
+     "",
+     220
+    ],
+    [
      "Price (total)",
      "n",
      "",
@@ -1029,6 +1101,12 @@
      "t",
      "",
      280
+    ],
+    [
+     "_geo",
+     "t",
+     "",
+     120
     ]
    ]
   },
@@ -1253,9 +1331,15 @@
      150
     ],
     [
-     "Category",
+     "Shop category",
      "t",
-     "Shopping category",
+     "Shop category",
+     130
+    ],
+    [
+     "Product type",
+     "t",
+     "Product type",
      140
     ],
     [
@@ -1287,6 +1371,18 @@
      "t",
      "",
      150
+    ],
+    [
+     "Map link",
+     "t",
+     "",
+     220
+    ],
+    [
+     "Address (Japanese)",
+     "t",
+     "",
+     220
     ],
     [
      "Est. price",
@@ -1341,6 +1437,12 @@
      "t",
      "",
      280
+    ],
+    [
+     "_geo",
+     "t",
+     "",
+     120
     ]
    ]
   },
@@ -1457,6 +1559,18 @@
      260
     ],
     [
+     "Map link",
+     "t",
+     "",
+     220
+    ],
+    [
+     "Address (Japanese)",
+     "t",
+     "",
+     220
+    ],
+    [
      "Email / website",
      "t",
      "",
@@ -1479,6 +1593,12 @@
      "t",
      "",
      280
+    ],
+    [
+     "_geo",
+     "t",
+     "",
+     120
     ]
    ]
   }
@@ -1725,10 +1845,8 @@
    ]
   ],
   [
-   "Shopping category",
+   "Product type",
    [
-    "Souvenirs",
-    "Gifts",
     "Food & snacks",
     "Clothes",
     "Electronics",
@@ -1798,6 +1916,15 @@
     "Evening",
     "Food",
     "Transport"
+   ]
+  ],
+  [
+   "Shop category",
+   [
+    "Idea",
+    "Souvenirs",
+    "For me",
+    "Gift"
    ]
   ]
  ]

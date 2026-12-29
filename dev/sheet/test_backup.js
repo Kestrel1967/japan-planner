@@ -6,7 +6,7 @@ const S = require('./mock3').Sheet; S.prototype.protect = function () { return {
 const trig = []; const ctx = { SpreadsheetApp: { openById: () => real, getActiveSpreadsheet: () => bk },
   Utilities: { formatDate: () => 'T' + (ctx.t || 0) }, Logger: { log() {} }, LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
   ScriptApp: { getProjectTriggers: () => trig, newTrigger: f => { const b = { timeBased: () => b, everyMinutes: () => b, create: () => trig.push({ getHandlerFunction: () => f }) }; return b; } } };
-vm.createContext(ctx); vm.runInContext(fs.readFileSync(__dirname + '/Backup.gs', 'utf8').replace('__SOURCE_ID__', 'x'), ctx);
+vm.createContext(ctx); vm.runInContext(fs.readFileSync(__dirname + '/../../Backup.gs', 'utf8').replace('__SOURCE_ID__', 'x'), ctx);
 const P = ops => post(app, { key, action: 'push', ops });
 P([{ sheet: 'Food', rid: 'f1', isNew: true, v: { Name: 'Ichiran', 'Planned day': '2027-04-09' } }, { sheet: 'Food', rid: 'f2', isNew: true, v: { Name: '=SUM(1)' } }]);
 ctx.t = 1; ctx.startBackup(); ctx.startBackup();

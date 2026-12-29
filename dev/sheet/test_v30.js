@@ -1,0 +1,70 @@
+// The 2.9 sheet -> script 3.0: columns, moved links, shopping categories, positions and Japanese addresses. Nothing may be lost.
+const { SS, load, post, redirects, pages, places } = require('./mock3'), assert = require('assert');
+const ss = new SS(), old = load(ss, __dirname + '/Code_v29.gs'); old.setup();
+const key = ss.getSheetByName('_App').getRange('B1').getDisplayValue(), M = 'https://maps.app.goo.gl/';
+const add = (c, sheet, rid, v) => post(c, { key, action: 'push', ops: [{ sheet, rid, isNew: true, v }] });
+add(old, 'Shopping', 's1', { Item: 'Camera shop', Category: 'Gifts', Notes: M + 'cam' });
+add(old, 'Shopping', 's2', { Item: 'Chili oil', Category: 'Food & snacks', Notes: 'Three shops ' + M + 'a1 and ' + M + 'a2' });
+add(old, 'Shopping', 's3', { Item: 'Bowl', Category: 'Souvenirs', Notes: 'Nice one ' + M + 'bowl', 'Planned day': '2027-04-10', 'Planned time': '11:00' });
+add(old, 'Shopping', 's4', { Item: 'My own type', Category: 'Tools' });
+add(old, 'Attractions', 'a1', { What: 'teamLab', 'Visit date': '2027-04-10', Time: '17:30', 'Where to book (link)': M + 'team', Status: 'To book' });
+add(old, 'Attractions', 'a2', { What: 'Boat', 'Where to book (link)': 'https://boat.example/book', Notes: 'Pier ' + M + 'pier' });
+add(old, 'Transport', 't1', { From: 'Paris CDG', To: 'Haneda', Notes: M + 'cdg' });
+add(old, 'Hotels', 'h1', { 'Hotel name': 'hot1', 'Map link': M + 'hot1', 'Address (Japanese)': '〒100-0001 自分で書いた住所' });
+add(old, 'Places', 'p1', { 'Place name': 'Ueno Park', 'Map link': M + 'ueno', 'Planned day': '2027-04-10' });
+add(old, 'Food', 'f1', { Name: 'Insta place', 'Map link': 'https://www.instagram.com/x' });
+add(old, 'Food', 'f2', { Name: 'Soba', 'Map link': M + 'soba' });
+add(old, 'Food', 'f3', { Name: 'Down', 'Map link': M + 'down' });
+add(old, 'Emergency', 'e1', { Name: 'Embassy', 'Email / website': 'https://embassies.gov.il/tokyo' });
+const lists0 = ss.getSheetByName('Lists'); { const c = lists0.cells[0].indexOf('Shopping category') + 1; for (let r = 2; r < 60; r++) if (!lists0._get(r, c)) { lists0._set(r, c, 'Tools'); break; } }
+const count = () => Object.fromEntries(ss.sheets.map(s => [s.name, s.rows().length])), before = count();
+const G = 'https://www.google.com/maps/place/';
+redirects[M + 'cam'] = G + 'Cam/@35.10,139.10,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d35.111111!4d139.222222!16s';
+redirects[M + 'bowl'] = 'https://maps.google.com/?q=35.5,139.5';
+redirects[M + 'team'] = 'https://maps.google.com?q=teamLab+Planets,+6+Chome-1-16+Toyosu&ftid=0x1'; places['teamLab Planets, 6 Chome-1-16 Toyosu'] = [35.649, 139.789];
+redirects[M + 'pier'] = G + 'Pier/data=!4m2!3m1!1s0x5'; pages[G + 'Pier/data=!4m2!3m1!1s0x5'] = '<meta content="https://maps.google.com/maps/api/staticmap?center=35.0123%2C135.6789&zoom=15">';
+redirects[M + 'cdg'] = G + 'CDG/data=!8m2!3d49.0097!4d2.5479';
+redirects[M + 'hot1'] = G + 'hot1/data=!8m2!3d35.67!4d139.76';
+redirects[M + 'ueno'] = 'https://consent.google.com/ml?continue=' + encodeURIComponent(G + 'Ueno/@35.7,139.7,15z/data=!8m2!3d35.7123!4d139.7711') + '&gl=DE';
+redirects[M + 'soba'] = G + 'Nowhere+Soba/data=!4m2'; redirects[M + 'down'] = 'DOWN';
+
+{ const p = ss.getSheetByName('Places'), c = p.cells[0].indexOf('Planned day') + 1; p.fmt[c] = 'date'; p.cells[1][c - 1] = { serial: '46487', shown: '2027-04-10' }; }   // typed in the sheet: a real date
+const ctx = load(ss, __dirname + '/Code.gs'); ctx.setup(); ctx.setup();
+assert.strictEqual(ss.getSheetByName('Places').rows()[0]['Planned day'], '2027-04-10', 'a real date still reads the same');
+assert.deepStrictEqual(count(), Object.assign({}, before, { Lists: count().Lists }), 'no row lost or added');
+const T = n => ss.getSheetByName(n), R = (n, id) => T(n).rows().find(r => r._id === id);
+assert.deepStrictEqual(T('Shopping').heads().slice(0, 10), ['Item', 'Shop category', 'Product type', 'For whom', 'Shop / brand', 'City', 'District / ward', 'Neighbourhood', 'Map link', 'Address (Japanese)']);
+assert.deepStrictEqual(T('Shopping').heads().slice(-3), ['Notes', '_geo', '_id']);
+let s1 = R('Shopping', 's1'); assert.strictEqual(s1['Shop category'], 'Gift'); assert(!s1['Product type'] && !s1.Notes); assert.strictEqual(s1['Map link'], M + 'cam');
+let s2 = R('Shopping', 's2'); assert(!s2['Map link'] && /Three shops/.test(s2.Notes)); assert.strictEqual(s2['Product type'], 'Food & snacks');
+let s3 = R('Shopping', 's3'); assert.strictEqual(s3['Shop category'], 'Souvenirs'); assert.strictEqual(s3['Map link'], M + 'bowl'); assert.strictEqual(s3.Notes, 'Nice one ' + M + 'bowl');
+let a1 = R('Attractions', 'a1'); assert.strictEqual(a1['Map link'], M + 'team'); assert(!a1['Where to book (link)']);
+let a2 = R('Attractions', 'a2'); assert.strictEqual(a2['Where to book (link)'], 'https://boat.example/book'); assert.strictEqual(a2['Map link'], M + 'pier');
+assert.strictEqual(R('Emergency', 'e1')['Email / website'], 'https://embassies.gov.il/tokyo');
+['Gate'].forEach(h => assert(T('Flights').heads().includes(h))); assert(T('Transport').heads().includes('Car / seat'));
+// lists
+const L = post(ctx, { key, action: 'pull' }).data.lists;
+assert(!L['Shopping category']); assert.deepStrictEqual(L['Shop category'], ['Idea', 'Souvenirs', 'For me', 'Gift']);
+assert(!L['Product type'].includes('Gifts') && !L['Product type'].includes('Souvenirs') && L['Product type'].includes('Tools') && L['Product type'].includes('Electronics'));
+// positions and addresses
+assert(/^35\.111111,139\.222222 \| /.test(s1._geo)); assert.strictEqual(s1['Address (Japanese)'], '〒100-0001 東京都千代田区テスト35.11');
+assert(/35\.65/.test(a1['Address (Japanese)'])); assert(/35\.01/.test(a2['Address (Japanese)']));
+assert(!R('Transport', 't1')['Address (Japanese)'] && /^49\.0/.test(R('Transport', 't1')._geo), 'Paris: position only');
+assert.strictEqual(R('Hotels', 'h1')['Address (Japanese)'], '〒100-0001 自分で書いた住所', 'typed address kept');
+assert(/35\.71/.test(R('Places', 'p1')['Address (Japanese)']), 'cookie page');
+assert(!R('Food', 'f1')._geo); assert(/^\?/.test(R('Food', 'f2')._geo) && !R('Food', 'f2')['Address (Japanese)']); assert(!R('Food', 'f3')._geo);
+// itinerary: map and web links from the new columns; attractions' booking page still under Web
+const it = () => T('Itinerary').rows(); assert.strictEqual(it().find(r => r.Name === 'Bowl')['Map link'], M + 'bowl'); assert.strictEqual(it().find(r => r.Name === 'teamLab')['Map link'], M + 'team');
+// nothing is fetched twice; a new link is read again and replaces only the script's own address
+ctx._fetched.length = 0; ctx.timer(); assert.deepStrictEqual(ctx._fetched, [M + 'down']);
+redirects[M + 'new'] = G + 'N/data=!8m2!3d34.5!4d135.5'; redirects[M + 'down'] = G + 'D/data=!8m2!3d34.9!4d135.9';
+post(ctx, { key, action: 'push', ops: [{ sheet: 'Places', rid: 'p1', v: { 'Map link': M + 'new' } }, { sheet: 'Hotels', rid: 'h1', v: { 'Map link': M + 'new' } }] }); ctx.timer();
+assert(/34\.50/.test(R('Places', 'p1')['Address (Japanese)'])); assert.strictEqual(R('Hotels', 'h1')['Address (Japanese)'], '〒100-0001 自分で書いた住所'); assert(/34\.90/.test(R('Food', 'f3')['Address (Japanese)']));
+// a corrected address survives a later round
+post(ctx, { key, action: 'push', ops: [{ sheet: 'Places', rid: 'p1', v: { 'Address (Japanese)': '直した住所' } }] }); ctx.timer(); assert.strictEqual(R('Places', 'p1')['Address (Japanese)'], '直した住所');
+// a phone that still runs 2.9 sends Category
+post(ctx, { key, action: 'push', ops: [{ sheet: 'Shopping', rid: 's9', isNew: true, v: { Item: 'Old phone', Category: 'Gifts' } }, { sheet: 'Shopping', rid: 's4', v: { Category: 'Clothes' } }] });
+assert.strictEqual(R('Shopping', 's9')['Shop category'], 'Gift'); assert.strictEqual(R('Shopping', 's4')['Product type'], 'Clothes');
+// a row emptied by hand is gone even though its hidden position is still there
+post(ctx, { key, action: 'push', ops: [{ sheet: 'Food', rid: 'f2', v: { Name: '', 'Map link': '' } }] }); assert(!post(ctx, { key, action: 'pull' }).data.sheets.Food.some(r => r.id === 'f2'));
+console.log('V3.0 SHEET TESTS PASSED');

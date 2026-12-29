@@ -6,3 +6,8 @@
   `node mock4.js 8767` serves the script over HTTP for phone tests (`node mock4.js 8767 old` starts from the v2.7 layout; `/ctl?upgrade=1`, `/ctl?timer=1`, `/ctl?dump=1`).
 - `excel/build.py` — builds the Excel template (Japan_Trip_Planner_April_2027.xlsx). Its base64 goes into `template.js` (used by "Download an Excel copy").
 - `phone_test.py` — Playwright walk-through of the app at 360×740 / 390×763 against `mock4.js`, app served from a folder whose `config.js` has PREVIEW_API_URL = http://localhost:8767/ (path must contain /preview/).
+- `phone_test_30.py`: the 3.0 features (driver, quick view, tap outside, Undo, offline). Start `node sheet/mock4.js 8767 v29 > mock4.log` and `python3 serve.py 8771`, then run it from the folder with `mock4.log`.
+- `update_test.py`: replays old versions from the git history on one simulated phone, live and preview side by side, then opens the app offline and on a slow network.
+- `sheet/test_v30.js`: a 2.9 sheet (`Code_v29.gs`) upgraded to 3.0.
+
+**Every release:** give `BUILD` in `app.js` and `sw.js` the same new value, or the phones will not see the update. `update_test.py` checks that they match.

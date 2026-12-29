@@ -48,7 +48,8 @@ LISTS=[
  ('App category','L_AppCat',['Navigation & maps','Trains & transit','Translation','Payments','Food & reservations','Accommodation','Flights','Connectivity','Weather & safety','Tickets & attractions','Taxi & rides','Shopping','Other']),
  ('Platform','L_Platform',['Android','iPhone','Both']),
  ('App cost','L_AppCost',['Free','Paid','Free + in-app']),
- ('Shopping category','L_ShopCat',['Souvenirs','Gifts','Food & snacks','Clothes','Electronics','Cosmetics','Kitchen / knives','Stationery','Anime / games','Other']),
+ ('Shop category','L_ShopFor',['Idea','Souvenirs','For me','Gift']),
+ ('Product type','L_ShopCat',['Food & snacks','Clothes','Electronics','Cosmetics','Kitchen / knives','Stationery','Anime / games','Other']),
  ('Info topic','L_InfoTopic',['Entry & documents','Money & payments','Connectivity','Etiquette & customs','Safety & health','Weather','Holidays & closures','Luggage','Getting around','Other']),
  ('Phrase category','L_PhraseCat',['Basics','Restaurant','Transport','Shopping','Hotel','Emergency','Other']),
  ('Contact type','L_ContactType',['Emergency service','Embassy / consulate','Insurance','Hotel','Airline','Bank / card','Family / home','Doctor / pharmacy','Other']),
@@ -150,7 +151,7 @@ DAY=lambda h='Planned day': dict(h=h,w=14,k='list',list='L_TripDates',soft=True,
 # ---------------- Flights ----------------
 make('Flights','✈  Flights','One row per flight leg, in travel order. Times are local to each airport.','blue',[
  I('Leg #',7),Ls('Leg type','L_FlightType',13,cf=False),D('Departure date'),T('Airline',16),T('Flight no.',11),T('From (airport)',16),T('To (airport)',16),
- TM('Departs (local)',11),D('Arrival date'),TM('Arrives (local)',11),T('Duration',10),T('Terminal',10),T('Booking ref (PNR)',16),T('Booked via',16),
+ TM('Departs (local)',11),D('Arrival date'),TM('Arrives (local)',11),T('Duration',10),T('Terminal',10),T('Gate',8),T('Booking ref (PNR)',16),T('Booked via',16),
  T('Seats',10),T('Baggage allowance',20),M('Price (total)'),CUR(),D('Online check-in opens',16),Ls('Status','L_Status',12),W('Notes',40)],
  20,'Every flight leg: times, booking refs, seats, baggage, price',freeze_cols=2)
 
@@ -184,8 +185,8 @@ make('Hotels','🏨  Hotels','Listed in stay order. Nights are calculated automa
 
 # ---------------- Transport ----------------
 make('Transport','🚄  Transport in Japan','Trains, Shinkansen, airport transfers, passes and IC cards. Filter by Type or Date.','purple',[
- I('#',6),D('Date'),Ls('Type','L_Transport',18,cf=False),T('From',18),T('To',18),CITY('Origin city'),CITY('Destination city'),TM('Departs'),TM('Arrives'),T('Duration',10),
- T('Operator / line',18),T('Train name / no.',16),Ls('Seat reservation needed?','L_YesNo',13,cf=False),Ls('Reserved?','L_YesNo',11),
+ I('#',6),D('Date'),Ls('Type','L_Transport',18,cf=False),T('From',18),T('To',18),CITY('Origin city'),CITY('Destination city'),dict(h='Map link',w=22,k='link'),W('Address (Japanese)',28),TM('Departs'),TM('Arrives'),T('Duration',10),
+ T('Operator / line',18),T('Train name / no.',16),T('Car / seat',12),Ls('Seat reservation needed?','L_YesNo',13,cf=False),Ls('Reserved?','L_YesNo',11),
  Ls('Covered by pass?','L_YesNo',11,cf=False),M('Cost'),CUR(),T('Booking ref',14),T('Luggage note',20),Ls('Status','L_Status',12),W('Notes',40)],
  40,'Trains, transfers, passes and IC cards per leg',freeze_cols=3)
 
@@ -193,7 +194,7 @@ make('Transport','🚄  Transport in Japan','Trains, Shinkansen, airport transfe
 make('Places','📍  Places to Visit','Wish-list of sights. Filter with the arrows on City / District / Neighbourhood / Category / Priority.','aqua',[
  T('Place name',28),Ls('Category','L_PlaceCat',20,cf=False),CITY(),T('District / ward',16),T('Neighbourhood',16),T('Nearest station',18),
  Ls('Priority','L_Priority',10),DAY(),TM('Planned time'),T('Time needed',11),T('Best time to go',16),T('Opening hours',16),T('Closed on',12),
- M('Entry fee'),CUR(),Ls('Booking needed?','L_YesNo',11,cf=False),T('Recommended by / source',22),dict(h='Map link',w=22,k='link'),
+ M('Entry fee'),CUR(),Ls('Booking needed?','L_YesNo',11,cf=False),T('Recommended by / source',22),dict(h='Map link',w=22,k='link'),W('Address (Japanese)',28),
  Ls('Visited?','L_YesNo',10),Ls('Our rating','L_Rating',11,cf=False),W('Notes',40)],
  150,'Sights wish-list with city / district / neighbourhood filters',freeze_cols=1)
 
@@ -202,17 +203,17 @@ make('Food','🍜  Restaurants & Food','Food wish-list with the same location fi
  T('Name',28),Ls('Type','L_FoodType',18,cf=False),T('Cuisine / must-try dish',24),CITY(),T('District / ward',16),T('Neighbourhood',16),T('Nearest station',18),
  Ls('Price range','L_Price',9,cf=False),Ls('Priority','L_Priority',10),DAY(),TM('Planned time'),Ls('Reservation needed?','L_YesNo',12,cf=False),Ls('Reserved?','L_YesNo',11),
  T('Opening hours',16),T('Closed on',12),Ls('Cash only?','L_YesNo',9,cf=False),T('Dietary notes',20),T('Recommended by / source',22),
- dict(h='Map link',w=22,k='link'),Ls('Visited?','L_YesNo',10),Ls('Our rating','L_Rating',11,cf=False),W('Notes',40)],
+ dict(h='Map link',w=22,k='link'),W('Address (Japanese)',28),Ls('Visited?','L_YesNo',10),Ls('Our rating','L_Rating',11,cf=False),W('Notes',40)],
  100,'Restaurants, cafés and street food wish-list',freeze_cols=1)
 
 # ---------------- Bookings ----------------
 ws=make('Attractions','🎟  Attractions & Tickets','Things to reserve ahead. "Days left" counts down to the Book-by date and turns red when 7 days or fewer remain.','blue',[
  T('What',28),Ls('Type','L_BookType',16,cf=False),CITY(),D('Visit date'),TM('Time'),D('Booking opens'),D('Book by (deadline)'),
  A('Days left',lambda r:f'=IF(G{r}="","",G{r}-TODAY())',9,'0'),
- dict(h='Where to book (link)',w=26,k='link'),M('Price (total)'),CUR(),Ls('Booked by','L_Travellers',11,cf=False),T('Confirmation #',16),
+ dict(h='Where to book (link)',w=26,k='link'),dict(h='Map link',w=22,k='link'),W('Address (Japanese)',28),M('Price (total)'),CUR(),Ls('Booked by','L_Travellers',11,cf=False),T('Confirmation #',16),
  T('Tickets saved where',20),Ls('Status','L_Status',12),W('Notes',40)],
  50,'Tickets and reservations to make, with deadlines and status',freeze_cols=1)
-ws.conditional_formatting.add(f'H5:H{MAXR}',FormulaRule(formula=['AND(ISNUMBER($H5),$H5<=7,$O5<>"Booked",$O5<>"Paid",$O5<>"Cancelled")'],fill=fill('F8D7DA'),font=Font(name=F,color='842029',bold=True)))
+ws.conditional_formatting.add(f'H5:H{MAXR}',FormulaRule(formula=['AND(ISNUMBER($H5),$H5<=7,$Q5<>"Booked",$Q5<>"Paid",$Q5<>"Cancelled")'],fill=fill('F8D7DA'),font=Font(name=F,color='842029',bold=True)))
 
 # ---------------- Budget ----------------
 HR=22
@@ -300,7 +301,7 @@ make('Apps','📱  Apps to Download','Filter by Category. Tick off who has insta
 
 # ---------------- Shopping ----------------
 make('Shopping','🛍  Shopping & Souvenirs','Wish-list of things to buy, with where to find them.','rose',[
- T('Item',28),Ls('Category','L_ShopCat',16,cf=False),T('For whom',16),T('Shop / brand',20),CITY(),T('District / ward',16),T('Neighbourhood',16),
+ T('Item',28),Ls('Shop category','L_ShopFor',14,cf=False),Ls('Product type','L_ShopCat',16,cf=False),T('For whom',16),T('Shop / brand',20),CITY(),T('District / ward',16),T('Neighbourhood',16),dict(h='Map link',w=22,k='link'),W('Address (Japanese)',28),
  M('Est. price'),CUR(),Ls('Tax-free eligible?','L_YesNo',11,cf=False),Ls('Priority','L_Priority',10),DAY(),TM('Planned time'),Ls('Bought?','L_YesNo',10),M('Actual price'),W('Notes',40)],
  60,'Shopping wish-list with shop, area, price and tax-free flag',freeze_cols=1)
 
@@ -316,7 +317,7 @@ make('Phrases','🗣  Useful Japanese Phrases','Phrases to show or say. Filter b
 
 # ---------------- Emergency ----------------
 make('Emergency','🆘  Emergency & Contacts','Key numbers and contacts. Avoid storing passport or card numbers in a shared file.','rose',[
- Ls('Type','L_ContactType',20,cf=False),T('Name',26),T('Phone',18),W('Address',32),dict(h='Email / website',w=26,k='link'),T('When to use',26),T('Policy / reference no.',20),W('Notes',36)],
+ Ls('Type','L_ContactType',20,cf=False),T('Name',26),T('Phone',18),W('Address',32),dict(h='Map link',w=22,k='link'),W('Address (Japanese)',28),dict(h='Email / website',w=26,k='link'),T('When to use',26),T('Policy / reference no.',20),W('Notes',36)],
  30,'Emergency numbers, embassy, insurance and other contacts',freeze_cols=1)
 
 # ---------------- Lists sheet ----------------

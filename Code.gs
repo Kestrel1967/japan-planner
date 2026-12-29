@@ -2,30 +2,32 @@
  * Japan Planner - the data service that lives inside your Google Sheet.
  * The phone app sends changes here; this script writes them into the sheet and sends the sheet back.
  * It also keeps the Itinerary tab filled from the other tabs, and the hotels of each day from the Hotels tab.
- * It can only touch THIS spreadsheet (and, to read a place name, open a shared Google Maps link).
+ * It can only touch THIS spreadsheet (and, to read a place's name and address, open its Google Maps link).
  *
  * @OnlyCurrentDoc
  */
 
 // What tabs and columns the planner has: [header, t = text / n = number, dropdown list, width]
-var DEF = {"sheets": [{"name": "Days", "color": "#F4CCCC", "cols": [["Day", "n", "", 70], ["Date", "t", "", 110], ["Weekday", "t", "", 90], ["Day type", "t", "Day type", 140], ["Starts in", "t", "Cities (type yours)", 130], ["Start hotel", "t", "", 170], ["Ends in", "t", "Cities (type yours)", 130], ["End hotel", "t", "", 170], ["Est. cost", "n", "", 100], ["Actual cost", "n", "", 100], ["Currency", "t", "Currency", 140], ["Notes", "t", "", 280]]}, {"name": "Itinerary", "color": "#F4CCCC", "cols": [["Date", "t", "Days!Date", 110], ["Time", "t", "", 70], ["Part", "t", "Day part", 110], ["Name", "t", "", 240], ["Type", "t", "", 100], ["Map link", "t", "", 220], ["Website", "t", "", 220], ["Notes", "t", "", 280], ["Source", "t", "", 150]]}, {"name": "Places", "color": "#C9E7EC", "cols": [["Place name", "t", "", 150], ["Category", "t", "Place category", 140], ["City", "t", "Cities (type yours)", 140], ["District / ward", "t", "", 150], ["Neighbourhood", "t", "", 150], ["Nearest station", "t", "", 150], ["Priority", "t", "Priority", 140], ["Planned day", "t", "Days!Date", 140], ["Planned time", "t", "", 90], ["Time needed", "t", "", 150], ["Best time to go", "t", "", 150], ["Opening hours", "t", "", 150], ["Closed on", "t", "", 150], ["Entry fee", "n", "", 100], ["Currency", "t", "Currency", 140], ["Booking needed?", "t", "Yes / No", 140], ["Recommended by / source", "t", "", 150], ["Map link", "t", "", 180], ["Visited?", "t", "Yes / No", 140], ["Our rating", "t", "Rating", 140], ["Notes", "t", "", 280]]}, {"name": "Food", "color": "#FCE0C5", "cols": [["Name", "t", "", 150], ["Type", "t", "Food type", 140], ["Cuisine / must-try dish", "t", "", 150], ["City", "t", "Cities (type yours)", 140], ["District / ward", "t", "", 150], ["Neighbourhood", "t", "", 150], ["Nearest station", "t", "", 150], ["Price range", "t", "Price range", 140], ["Priority", "t", "Priority", 140], ["Planned day", "t", "Days!Date", 140], ["Planned time", "t", "", 90], ["Reservation needed?", "t", "Yes / No", 140], ["Reserved?", "t", "Yes / No", 140], ["Opening hours", "t", "", 150], ["Closed on", "t", "", 150], ["Cash only?", "t", "Yes / No", 140], ["Dietary notes", "t", "", 150], ["Recommended by / source", "t", "", 150], ["Map link", "t", "", 180], ["Visited?", "t", "Yes / No", 140], ["Our rating", "t", "Rating", 140], ["Notes", "t", "", 280]]}, {"name": "Expenses", "color": "#D5E8C8", "cols": [["Name", "t", "", 180], ["Category", "t", "Budget category", 170], ["Other category", "t", "", 140], ["Price", "n", "", 90], ["Currency", "t", "Currency", 90], ["Paid by", "t", "Travellers", 110], ["City", "t", "Cities (type yours)", 120], ["Place", "t", "", 150], ["Date", "t", "", 100], ["Time", "t", "", 70], ["Notes", "t", "", 280]]}, {"name": "Ideas", "color": "#FFF2CC", "cols": [["Idea", "t", "", 280], ["Link", "t", "", 260], ["Added", "t", "", 110], ["Added by", "t", "Travellers", 120], ["Notes", "t", "", 280]]}, {"name": "Flights", "color": "#BDD7EE", "cols": [["Leg #", "n", "", 70], ["Leg type", "t", "Flight leg type", 140], ["Departure date", "t", "", 110], ["Airline", "t", "", 150], ["Flight no.", "t", "", 150], ["From (airport)", "t", "", 150], ["To (airport)", "t", "", 150], ["Departs (local)", "t", "", 80], ["Arrival date", "t", "", 110], ["Arrives (local)", "t", "", 80], ["Duration", "t", "", 150], ["Terminal", "t", "", 150], ["Booking ref (PNR)", "t", "", 150], ["Booked via", "t", "", 150], ["Seats", "t", "", 150], ["Baggage allowance", "t", "", 150], ["Price (total)", "n", "", 100], ["Currency", "t", "Currency", 140], ["Online check-in opens", "t", "", 110], ["Status", "t", "Booking status", 140], ["Notes", "t", "", 280]]}, {"name": "Hotels", "color": "#D5E8C8", "cols": [["Stay #", "n", "", 70], ["City", "t", "Cities (type yours)", 140], ["Hotel name", "t", "", 150], ["Check-in", "t", "", 110], ["Check-out", "t", "", 110], ["District / ward", "t", "", 150], ["Neighbourhood", "t", "", 150], ["Address (English)", "t", "", 260], ["Address (Japanese)", "t", "", 260], ["Nearest station", "t", "", 150], ["Check-in from", "t", "", 80], ["Check-out by", "t", "", 80], ["Booked via", "t", "", 150], ["Confirmation #", "t", "", 150], ["Price (total)", "n", "", 100], ["Currency", "t", "Currency", 140], ["Paid?", "t", "Yes / No", 140], ["Free cancellation until", "t", "", 110], ["Breakfast incl.?", "t", "Yes / No", 140], ["Room type", "t", "", 150], ["Phone", "t", "", 150], ["Map link", "t", "", 200], ["Booking link", "t", "", 200], ["Status", "t", "Booking status", 140], ["Notes", "t", "", 280]]}, {"name": "Transport", "color": "#D9D2E9", "cols": [["#", "n", "", 70], ["Date", "t", "", 110], ["Type", "t", "Transport type", 140], ["From", "t", "", 150], ["To", "t", "", 150], ["Origin city", "t", "Cities (type yours)", 130], ["Destination city", "t", "Cities (type yours)", 130], ["Departs", "t", "", 80], ["Arrives", "t", "", 80], ["Duration", "t", "", 150], ["Operator / line", "t", "", 150], ["Train name / no.", "t", "", 150], ["Seat reservation needed?", "t", "Yes / No", 140], ["Reserved?", "t", "Yes / No", 140], ["Covered by pass?", "t", "Yes / No", 140], ["Cost", "n", "", 100], ["Currency", "t", "Currency", 140], ["Booking ref", "t", "", 150], ["Luggage note", "t", "", 150], ["Status", "t", "Booking status", 140], ["Notes", "t", "", 280]]}, {"name": "Attractions", "color": "#BDD7EE", "cols": [["What", "t", "", 150], ["Type", "t", "Booking type", 140], ["City", "t", "Cities (type yours)", 140], ["Visit date", "t", "", 110], ["Time", "t", "", 80], ["Booking opens", "t", "", 110], ["Book by (deadline)", "t", "", 110], ["Where to book (link)", "t", "", 180], ["Price (total)", "n", "", 100], ["Currency", "t", "Currency", 140], ["Booked by", "t", "Travellers", 140], ["Confirmation #", "t", "", 150], ["Tickets saved where", "t", "", 150], ["Status", "t", "Booking status", 140], ["Notes", "t", "", 280]]}, {"name": "Packing", "color": "#D9D2E9", "cols": [["Item", "t", "", 150], ["Category", "t", "Packing category", 140], ["Person", "t", "Travellers", 140], ["Bag", "t", "Bag", 140], ["Qty", "n", "", 70], ["Weight each (kg)", "n", "", 100], ["Need to buy?", "t", "Yes / No", 140], ["Packed?", "t", "Yes / No", 140], ["Notes", "t", "", 280]]}, {"name": "To-Do & Docs", "color": "#C9E7EC", "cols": [["Task / document", "t", "", 150], ["Category", "t", "To-do category", 140], ["Owner", "t", "Travellers", 140], ["Due date", "t", "", 110], ["Priority", "t", "Priority", 140], ["Status", "t", "Task status", 140], ["Link", "t", "", 180], ["Where it is saved", "t", "", 150], ["Notes", "t", "", 280]]}, {"name": "Apps", "color": "#FCE0C5", "cols": [["App name", "t", "", 150], ["Category", "t", "App category", 140], ["What we use it for", "t", "", 260], ["Platform", "t", "Platform", 140], ["Cost", "t", "App cost", 140], ["Works offline?", "t", "Yes / No", 140], ["Needs account / setup before trip?", "t", "Yes / No", 140], ["Priority", "t", "Priority", 140], ["Installed – traveller 1", "t", "Yes / No", 140], ["Installed – traveller 2", "t", "Yes / No", 140], ["iPhone download", "t", "", 200], ["Android download", "t", "", 200], ["Other link", "t", "", 200], ["Notes", "t", "", 280]]}, {"name": "Shopping", "color": "#F4CCCC", "cols": [["Item", "t", "", 150], ["Category", "t", "Shopping category", 140], ["For whom", "t", "", 150], ["Shop / brand", "t", "", 150], ["City", "t", "Cities (type yours)", 140], ["District / ward", "t", "", 150], ["Neighbourhood", "t", "", 150], ["Est. price", "n", "", 100], ["Currency", "t", "Currency", 140], ["Tax-free eligible?", "t", "Yes / No", 140], ["Priority", "t", "Priority", 140], ["Planned day", "t", "Days!Date", 110], ["Planned time", "t", "", 90], ["Bought?", "t", "Yes / No", 140], ["Actual price", "n", "", 100], ["Notes", "t", "", 280]]}, {"name": "Important Info", "color": "#BDD7EE", "cols": [["Topic", "t", "Info topic", 140], ["Title", "t", "", 150], ["Details", "t", "", 280], ["Source / link", "t", "", 180], ["Checked on", "t", "", 110], ["Important?", "t", "Yes / No", 140], ["Notes", "t", "", 280]]}, {"name": "Phrases", "color": "#D5E8C8", "cols": [["Category", "t", "Phrase category", 140], ["English", "t", "", 150], ["Japanese (to show)", "t", "", 150], ["Pronunciation (romaji)", "t", "", 150], ["Notes", "t", "", 280]]}, {"name": "Emergency", "color": "#F4CCCC", "cols": [["Type", "t", "Contact type", 140], ["Name", "t", "", 150], ["Phone", "t", "", 150], ["Address", "t", "", 260], ["Email / website", "t", "", 180], ["When to use", "t", "", 150], ["Policy / reference no.", "t", "", 150], ["Notes", "t", "", 280]]}], "lists": [["Travellers", ["Kuti", "Partner", "Both"]], ["Cities (type yours)", []], ["Yes / No", ["Yes", "No"]], ["Booking status", ["To book", "Pending", "Booked", "Paid", "Cancelled"]], ["Task status", ["Not started", "In progress", "Done"]], ["Priority", ["Must", "Want", "If time"]], ["Flight leg type", ["Outbound", "Connection", "Return", "Domestic"]], ["Day type", ["Arrival", "Sightseeing", "Day trip", "Travel day", "Rest / flex", "Departure"]], ["Transport type", ["Shinkansen", "Train", "Subway / metro", "Bus", "Airport transfer", "Taxi", "Ferry", "Domestic flight", "Car rental", "Pass / IC card", "Luggage forwarding", "Other"]], ["Place category", ["Temple / shrine", "Castle / historic", "Museum / art", "Garden / park", "Nature / hike", "Viewpoint", "Neighbourhood / street", "Market", "Shopping", "Onsen", "Theme park / fun", "Experience / workshop", "Nightlife", "Day trip", "Other"]], ["Food type", ["Restaurant", "Izakaya", "Ramen / noodles", "Sushi", "Street food", "Café", "Bakery / dessert", "Bar", "Market / food hall", "Konbini / quick", "Other"]], ["Price range", ["¥", "¥¥", "¥¥¥", "¥¥¥¥"]], ["Booking type", ["Attraction", "Restaurant", "Experience / tour", "Show / event", "Transport", "Other"]], ["Budget category", ["Flights", "Accommodation", "Transport in Japan", "Food & drink", "Attractions & activities", "Shopping", "Insurance", "Connectivity (eSIM / Wi-Fi)", "Other"]], ["Currency", ["JPY", "ILS", "EUR", "USD"]], ["Payment method", ["Credit card", "Cash", "IC card", "Mobile pay", "Other"]], ["Packing category", ["Clothes", "Shoes", "Toiletries", "Medicine & health", "Electronics", "Documents & money", "Comfort / flight", "Other"]], ["Bag", ["Checked (23 kg)", "Carry-on", "Personal item", "Wear on flight"]], ["To-do category", ["Documents", "Insurance", "Money", "Connectivity", "Health", "Bookings", "Home prep", "Other"]], ["App category", ["Navigation & maps", "Trains & transit", "Translation", "Payments", "Food & reservations", "Accommodation", "Flights", "Connectivity", "Weather & safety", "Tickets & attractions", "Taxi & rides", "Shopping", "Other"]], ["Platform", ["Android", "iPhone", "Both"]], ["App cost", ["Free", "Paid", "Free + in-app"]], ["Shopping category", ["Souvenirs", "Gifts", "Food & snacks", "Clothes", "Electronics", "Cosmetics", "Kitchen / knives", "Stationery", "Anime / games", "Other"]], ["Info topic", ["Entry & documents", "Money & payments", "Connectivity", "Etiquette & customs", "Safety & health", "Weather", "Holidays & closures", "Luggage", "Getting around", "Other"]], ["Phrase category", ["Basics", "Restaurant", "Transport", "Shopping", "Hotel", "Emergency", "Other"]], ["Contact type", ["Emergency service", "Embassy / consulate", "Insurance", "Hotel", "Airline", "Bank / card", "Family / home", "Doctor / pharmacy", "Other"]], ["Rating", ["★", "★★", "★★★", "★★★★", "★★★★★"]], ["Day part", ["Morning", "Afternoon", "Evening", "Food", "Transport"]]]};
+var DEF = {"sheets": [{"name": "Days", "color": "#F4CCCC", "cols": [["Day", "n", "", 70], ["Date", "t", "", 110], ["Weekday", "t", "", 90], ["Day type", "t", "Day type", 140], ["Starts in", "t", "Cities (type yours)", 130], ["Start hotel", "t", "", 170], ["Ends in", "t", "Cities (type yours)", 130], ["End hotel", "t", "", 170], ["Est. cost", "n", "", 100], ["Actual cost", "n", "", 100], ["Currency", "t", "Currency", 140], ["Notes", "t", "", 280]]}, {"name": "Itinerary", "color": "#F4CCCC", "cols": [["Date", "t", "Days!Date", 110], ["Time", "t", "", 70], ["Part", "t", "Day part", 110], ["Name", "t", "", 240], ["Type", "t", "", 100], ["Map link", "t", "", 220], ["Website", "t", "", 220], ["Notes", "t", "", 280], ["Source", "t", "", 150]]}, {"name": "Places", "color": "#C9E7EC", "cols": [["Place name", "t", "", 150], ["Category", "t", "Place category", 140], ["City", "t", "Cities (type yours)", 140], ["District / ward", "t", "", 150], ["Neighbourhood", "t", "", 150], ["Nearest station", "t", "", 150], ["Priority", "t", "Priority", 140], ["Planned day", "t", "Days!Date", 140], ["Planned time", "t", "", 90], ["Time needed", "t", "", 150], ["Best time to go", "t", "", 150], ["Opening hours", "t", "", 150], ["Closed on", "t", "", 150], ["Entry fee", "n", "", 100], ["Currency", "t", "Currency", 140], ["Booking needed?", "t", "Yes / No", 140], ["Recommended by / source", "t", "", 150], ["Map link", "t", "", 180], ["Address (Japanese)", "t", "", 220], ["Visited?", "t", "Yes / No", 140], ["Our rating", "t", "Rating", 140], ["Notes", "t", "", 280], ["_geo", "t", "", 120]]}, {"name": "Food", "color": "#FCE0C5", "cols": [["Name", "t", "", 150], ["Type", "t", "Food type", 140], ["Cuisine / must-try dish", "t", "", 150], ["City", "t", "Cities (type yours)", 140], ["District / ward", "t", "", 150], ["Neighbourhood", "t", "", 150], ["Nearest station", "t", "", 150], ["Price range", "t", "Price range", 140], ["Priority", "t", "Priority", 140], ["Planned day", "t", "Days!Date", 140], ["Planned time", "t", "", 90], ["Reservation needed?", "t", "Yes / No", 140], ["Reserved?", "t", "Yes / No", 140], ["Opening hours", "t", "", 150], ["Closed on", "t", "", 150], ["Cash only?", "t", "Yes / No", 140], ["Dietary notes", "t", "", 150], ["Recommended by / source", "t", "", 150], ["Map link", "t", "", 180], ["Address (Japanese)", "t", "", 220], ["Visited?", "t", "Yes / No", 140], ["Our rating", "t", "Rating", 140], ["Notes", "t", "", 280], ["_geo", "t", "", 120]]}, {"name": "Expenses", "color": "#D5E8C8", "cols": [["Name", "t", "", 180], ["Category", "t", "Budget category", 170], ["Other category", "t", "", 140], ["Price", "n", "", 90], ["Currency", "t", "Currency", 90], ["Paid by", "t", "Travellers", 110], ["City", "t", "Cities (type yours)", 120], ["Place", "t", "", 150], ["Date", "t", "", 100], ["Time", "t", "", 70], ["Notes", "t", "", 280]]}, {"name": "Ideas", "color": "#FFF2CC", "cols": [["Idea", "t", "", 280], ["Link", "t", "", 260], ["Added", "t", "", 110], ["Added by", "t", "Travellers", 120], ["Notes", "t", "", 280]]}, {"name": "Flights", "color": "#BDD7EE", "cols": [["Leg #", "n", "", 70], ["Leg type", "t", "Flight leg type", 140], ["Departure date", "t", "", 110], ["Airline", "t", "", 150], ["Flight no.", "t", "", 150], ["From (airport)", "t", "", 150], ["To (airport)", "t", "", 150], ["Departs (local)", "t", "", 80], ["Arrival date", "t", "", 110], ["Arrives (local)", "t", "", 80], ["Duration", "t", "", 150], ["Terminal", "t", "", 150], ["Gate", "t", "", 90], ["Booking ref (PNR)", "t", "", 150], ["Booked via", "t", "", 150], ["Seats", "t", "", 150], ["Baggage allowance", "t", "", 150], ["Price (total)", "n", "", 100], ["Currency", "t", "Currency", 140], ["Online check-in opens", "t", "", 110], ["Status", "t", "Booking status", 140], ["Notes", "t", "", 280]]}, {"name": "Hotels", "color": "#D5E8C8", "cols": [["Stay #", "n", "", 70], ["City", "t", "Cities (type yours)", 140], ["Hotel name", "t", "", 150], ["Check-in", "t", "", 110], ["Check-out", "t", "", 110], ["District / ward", "t", "", 150], ["Neighbourhood", "t", "", 150], ["Address (English)", "t", "", 260], ["Address (Japanese)", "t", "", 260], ["Nearest station", "t", "", 150], ["Check-in from", "t", "", 80], ["Check-out by", "t", "", 80], ["Booked via", "t", "", 150], ["Confirmation #", "t", "", 150], ["Price (total)", "n", "", 100], ["Currency", "t", "Currency", 140], ["Paid?", "t", "Yes / No", 140], ["Free cancellation until", "t", "", 110], ["Breakfast incl.?", "t", "Yes / No", 140], ["Room type", "t", "", 150], ["Phone", "t", "", 150], ["Map link", "t", "", 200], ["Booking link", "t", "", 200], ["Status", "t", "Booking status", 140], ["Notes", "t", "", 280], ["_geo", "t", "", 120]]}, {"name": "Transport", "color": "#D9D2E9", "cols": [["#", "n", "", 70], ["Date", "t", "", 110], ["Type", "t", "Transport type", 140], ["From", "t", "", 150], ["To", "t", "", 150], ["Origin city", "t", "Cities (type yours)", 130], ["Destination city", "t", "Cities (type yours)", 130], ["Map link", "t", "", 220], ["Address (Japanese)", "t", "", 220], ["Departs", "t", "", 80], ["Arrives", "t", "", 80], ["Duration", "t", "", 150], ["Operator / line", "t", "", 150], ["Train name / no.", "t", "", 150], ["Car / seat", "t", "", 120], ["Seat reservation needed?", "t", "Yes / No", 140], ["Reserved?", "t", "Yes / No", 140], ["Covered by pass?", "t", "Yes / No", 140], ["Cost", "n", "", 100], ["Currency", "t", "Currency", 140], ["Booking ref", "t", "", 150], ["Luggage note", "t", "", 150], ["Status", "t", "Booking status", 140], ["Notes", "t", "", 280], ["_geo", "t", "", 120]]}, {"name": "Attractions", "color": "#BDD7EE", "cols": [["What", "t", "", 150], ["Type", "t", "Booking type", 140], ["City", "t", "Cities (type yours)", 140], ["Visit date", "t", "", 110], ["Time", "t", "", 80], ["Booking opens", "t", "", 110], ["Book by (deadline)", "t", "", 110], ["Where to book (link)", "t", "", 180], ["Map link", "t", "", 220], ["Address (Japanese)", "t", "", 220], ["Price (total)", "n", "", 100], ["Currency", "t", "Currency", 140], ["Booked by", "t", "Travellers", 140], ["Confirmation #", "t", "", 150], ["Tickets saved where", "t", "", 150], ["Status", "t", "Booking status", 140], ["Notes", "t", "", 280], ["_geo", "t", "", 120]]}, {"name": "Packing", "color": "#D9D2E9", "cols": [["Item", "t", "", 150], ["Category", "t", "Packing category", 140], ["Person", "t", "Travellers", 140], ["Bag", "t", "Bag", 140], ["Qty", "n", "", 70], ["Weight each (kg)", "n", "", 100], ["Need to buy?", "t", "Yes / No", 140], ["Packed?", "t", "Yes / No", 140], ["Notes", "t", "", 280]]}, {"name": "To-Do & Docs", "color": "#C9E7EC", "cols": [["Task / document", "t", "", 150], ["Category", "t", "To-do category", 140], ["Owner", "t", "Travellers", 140], ["Due date", "t", "", 110], ["Priority", "t", "Priority", 140], ["Status", "t", "Task status", 140], ["Link", "t", "", 180], ["Where it is saved", "t", "", 150], ["Notes", "t", "", 280]]}, {"name": "Apps", "color": "#FCE0C5", "cols": [["App name", "t", "", 150], ["Category", "t", "App category", 140], ["What we use it for", "t", "", 260], ["Platform", "t", "Platform", 140], ["Cost", "t", "App cost", 140], ["Works offline?", "t", "Yes / No", 140], ["Needs account / setup before trip?", "t", "Yes / No", 140], ["Priority", "t", "Priority", 140], ["Installed – traveller 1", "t", "Yes / No", 140], ["Installed – traveller 2", "t", "Yes / No", 140], ["iPhone download", "t", "", 200], ["Android download", "t", "", 200], ["Other link", "t", "", 200], ["Notes", "t", "", 280]]}, {"name": "Shopping", "color": "#F4CCCC", "cols": [["Item", "t", "", 150], ["Shop category", "t", "Shop category", 130], ["Product type", "t", "Product type", 140], ["For whom", "t", "", 150], ["Shop / brand", "t", "", 150], ["City", "t", "Cities (type yours)", 140], ["District / ward", "t", "", 150], ["Neighbourhood", "t", "", 150], ["Map link", "t", "", 220], ["Address (Japanese)", "t", "", 220], ["Est. price", "n", "", 100], ["Currency", "t", "Currency", 140], ["Tax-free eligible?", "t", "Yes / No", 140], ["Priority", "t", "Priority", 140], ["Planned day", "t", "Days!Date", 110], ["Planned time", "t", "", 90], ["Bought?", "t", "Yes / No", 140], ["Actual price", "n", "", 100], ["Notes", "t", "", 280], ["_geo", "t", "", 120]]}, {"name": "Important Info", "color": "#BDD7EE", "cols": [["Topic", "t", "Info topic", 140], ["Title", "t", "", 150], ["Details", "t", "", 280], ["Source / link", "t", "", 180], ["Checked on", "t", "", 110], ["Important?", "t", "Yes / No", 140], ["Notes", "t", "", 280]]}, {"name": "Phrases", "color": "#D5E8C8", "cols": [["Category", "t", "Phrase category", 140], ["English", "t", "", 150], ["Japanese (to show)", "t", "", 150], ["Pronunciation (romaji)", "t", "", 150], ["Notes", "t", "", 280]]}, {"name": "Emergency", "color": "#F4CCCC", "cols": [["Type", "t", "Contact type", 140], ["Name", "t", "", 150], ["Phone", "t", "", 150], ["Address", "t", "", 260], ["Map link", "t", "", 220], ["Address (Japanese)", "t", "", 220], ["Email / website", "t", "", 180], ["When to use", "t", "", 150], ["Policy / reference no.", "t", "", 150], ["Notes", "t", "", 280], ["_geo", "t", "", 120]]}], "lists": [["Travellers", ["Kuti", "Partner", "Both"]], ["Cities (type yours)", []], ["Yes / No", ["Yes", "No"]], ["Booking status", ["To book", "Pending", "Booked", "Paid", "Cancelled"]], ["Task status", ["Not started", "In progress", "Done"]], ["Priority", ["Must", "Want", "If time"]], ["Flight leg type", ["Outbound", "Connection", "Return", "Domestic"]], ["Day type", ["Arrival", "Sightseeing", "Day trip", "Travel day", "Rest / flex", "Departure"]], ["Transport type", ["Shinkansen", "Train", "Subway / metro", "Bus", "Airport transfer", "Taxi", "Ferry", "Domestic flight", "Car rental", "Pass / IC card", "Luggage forwarding", "Other"]], ["Place category", ["Temple / shrine", "Castle / historic", "Museum / art", "Garden / park", "Nature / hike", "Viewpoint", "Neighbourhood / street", "Market", "Shopping", "Onsen", "Theme park / fun", "Experience / workshop", "Nightlife", "Day trip", "Other"]], ["Food type", ["Restaurant", "Izakaya", "Ramen / noodles", "Sushi", "Street food", "Café", "Bakery / dessert", "Bar", "Market / food hall", "Konbini / quick", "Other"]], ["Price range", ["¥", "¥¥", "¥¥¥", "¥¥¥¥"]], ["Booking type", ["Attraction", "Restaurant", "Experience / tour", "Show / event", "Transport", "Other"]], ["Budget category", ["Flights", "Accommodation", "Transport in Japan", "Food & drink", "Attractions & activities", "Shopping", "Insurance", "Connectivity (eSIM / Wi-Fi)", "Other"]], ["Currency", ["JPY", "ILS", "EUR", "USD"]], ["Payment method", ["Credit card", "Cash", "IC card", "Mobile pay", "Other"]], ["Packing category", ["Clothes", "Shoes", "Toiletries", "Medicine & health", "Electronics", "Documents & money", "Comfort / flight", "Other"]], ["Bag", ["Checked (23 kg)", "Carry-on", "Personal item", "Wear on flight"]], ["To-do category", ["Documents", "Insurance", "Money", "Connectivity", "Health", "Bookings", "Home prep", "Other"]], ["App category", ["Navigation & maps", "Trains & transit", "Translation", "Payments", "Food & reservations", "Accommodation", "Flights", "Connectivity", "Weather & safety", "Tickets & attractions", "Taxi & rides", "Shopping", "Other"]], ["Platform", ["Android", "iPhone", "Both"]], ["App cost", ["Free", "Paid", "Free + in-app"]], ["Product type", ["Food & snacks", "Clothes", "Electronics", "Cosmetics", "Kitchen / knives", "Stationery", "Anime / games", "Other"]], ["Info topic", ["Entry & documents", "Money & payments", "Connectivity", "Etiquette & customs", "Safety & health", "Weather", "Holidays & closures", "Luggage", "Getting around", "Other"]], ["Phrase category", ["Basics", "Restaurant", "Transport", "Shopping", "Hotel", "Emergency", "Other"]], ["Contact type", ["Emergency service", "Embassy / consulate", "Insurance", "Hotel", "Airline", "Bank / card", "Family / home", "Doctor / pharmacy", "Other"]], ["Rating", ["★", "★★", "★★★", "★★★★", "★★★★★"]], ["Day part", ["Morning", "Afternoon", "Evening", "Food", "Transport"]], ["Shop category", ["Idea", "Souvenirs", "For me", "Gift"]]]};
 
 var ID = '_id';            // hidden column that gives every row a permanent name
+var GEO = '_geo';          // hidden column: where a place is (made from its Map link)
 var APP_TAB = '_App';      // holds the passcode
 var TRIP_START = [2027, 4, 8], TRIP_DAYS = 23;
 var REPLACE_LISTS = ['Day part'];
+var SHOP_FOR = { 'Souvenirs': 'Souvenirs', 'Gifts': 'Gift' };   // old Shopping categories that are now a Shop category
 
 // Tabs whose dated rows appear in the Itinerary by themselves.
 //   date / time: the columns that place a row on a day; part: fixed part of the day (otherwise by hour)
 var SOURCES = [
   { sheet: 'Flights', type: 'Flight', part: 'Transport', date: 'Departure date', time: 'Departs (local)',
     name: function (v) { return join_([v['From (airport)'], v['To (airport)']], ' → ') + (v['Flight no.'] ? ' · ' + v['Flight no.'] : ''); } },
-  { sheet: 'Transport', type: 'Transport', part: intercity_, date: 'Date', time: 'Departs',
+  { sheet: 'Transport', type: 'Transport', part: intercity_, date: 'Date', time: 'Departs', links: ['Map link'],
     name: function (v) { return join_([v.From, v.To], ' → ') + (v.Type ? ' · ' + v.Type : ''); } },
-  { sheet: 'Attractions', type: 'Attraction', date: 'Visit date', time: 'Time', name: function (v) { return v.What || ''; }, link: 'Where to book (link)' },
-  { sheet: 'Food', type: 'Food', part: 'Food', date: 'Planned day', time: 'Planned time', name: function (v) { return v.Name || ''; }, link: 'Map link' },
-  { sheet: 'Places', type: 'Place', date: 'Planned day', time: 'Planned time', name: function (v) { return v['Place name'] || ''; }, link: 'Map link' },
-  { sheet: 'Shopping', type: 'Shopping', date: 'Planned day', time: 'Planned time',
+  { sheet: 'Attractions', type: 'Attraction', date: 'Visit date', time: 'Time', name: function (v) { return v.What || ''; }, links: ['Map link', 'Where to book (link)'] },
+  { sheet: 'Food', type: 'Food', part: 'Food', date: 'Planned day', time: 'Planned time', name: function (v) { return v.Name || ''; }, links: ['Map link'] },
+  { sheet: 'Places', type: 'Place', date: 'Planned day', time: 'Planned time', name: function (v) { return v['Place name'] || ''; }, links: ['Map link'] },
+  { sheet: 'Shopping', type: 'Shopping', date: 'Planned day', time: 'Planned time', links: ['Map link'],
     name: function (v) { return (v.Item || '') + (v['Shop / brand'] ? ' (' + v['Shop / brand'] + ')' : ''); } }
 ];
 // a trip between two cities goes in the day's Transport box; inside one city it is placed by its hour like any other item
@@ -73,8 +75,10 @@ function setup() {
       for (var j = i - 1; j >= 0; j--) { var p = hs.indexOf(want[j]); if (p >= 0) { after = p + 1; break; } }
       if (hs.length && after < hs.length) { if (after) sh.insertColumnAfter(after); else sh.insertColumnBefore(1); }
       sh.getRange(1, after + 1).setValue(h);
+      sh.getRange(2, after + 1, sh.getMaxRows() - 1, 1).clearDataValidations();   // a new column copies its neighbour's dropdown
     });
     var hs = headers_(sh), rows = sh.getMaxRows() - 1;
+    var filled = sh.getLastRow() - 1, shown = filled > 0 ? sh.getRange(2, 1, filled, hs.length).getDisplayValues() : [];
     d.cols.forEach(function (c) {
       var col = hs.indexOf(c[0]) + 1, body = sh.getRange(2, col, rows, 1);
       body.setNumberFormat(c[1] === 'n' ? '0.##' : '@');
@@ -87,7 +91,15 @@ function setup() {
       }
     });
     sh.getRange(2, hs.indexOf(ID) + 1, rows, 1).setNumberFormat('@');
+    if (filled > 0) {                              // a real date or time turned into text must still read the same
+      var after2 = sh.getRange(2, 1, filled, hs.length).getDisplayValues();
+      d.cols.forEach(function (c) {
+        var k = hs.indexOf(c[0]);
+        if (c[1] === 't') shown.forEach(function (r, i) { if (r[k] !== after2[i][k]) sh.getRange(i + 2, k + 1).setValue(clean_(r[k])); });
+      });
+    }
     sh.hideColumns(hs.indexOf(ID) + 1);
+    if (hs.indexOf(GEO) >= 0) sh.hideColumns(hs.indexOf(GEO) + 1);
     styleHeader_(sh, hs.length, d.color);
     sh.setTabColor(d.color);
     if (d.name === 'Days' && sh.getLastRow() < 2) {
@@ -105,6 +117,8 @@ function setup() {
   });
   moveOldHotels_(ss);
   splitOldLinks_(ss);
+  sortShopping_(ss);
+  moveMapLinks_(ss);
 
   // 3. The passcode tab
   var app = ss.getSheetByName(APP_TAB) || ss.insertSheet(APP_TAB);
@@ -125,6 +139,8 @@ function setup() {
     ScriptApp.newTrigger('timer').timeBased().everyMinutes(15).create();
   }
   reconcile_();
+  var n = fillPlaces_(ss, 150000);
+  if (n.done || n.left) Logger.log('Map links read: ' + n.done + (n.left ? '. The other ' + n.left + ' follow by themselves in the next 15-minute rounds.' : '.'));
   Logger.log('Setup finished. Passcode: ' + app.getRange('B1').getDisplayValue());
 }
 
@@ -138,6 +154,15 @@ function migrate_(ss) {
     var h = headers_(dp), f = h.indexOf('From');
     if (f >= 0 && h.indexOf('Type') < 0) dp.getRange(1, f + 1).setValue('Type');
   }
+  var shp = ss.getSheetByName('Shopping'), shh = shp ? headers_(shp) : [], li = ss.getSheetByName('Lists');   // 3.0
+  if (shh.indexOf('Category') >= 0 && shh.indexOf('Product type') < 0) shp.getRange(1, shh.indexOf('Category') + 1).setValue('Product type');
+  var lc = li ? headers_(li).indexOf('Shopping category') + 1 : 0;
+  if (lc && headers_(li).indexOf('Product type') < 0) {
+    var rng = li.getRange(2, lc, 300, 1), keepL = rng.getDisplayValues().map(function (x) { return x[0]; }).filter(function (x) { return x && !SHOP_FOR[x]; });
+    li.getRange(1, lc).setValue('Product type');
+    rng.setValue('');
+    if (keepL.length) li.getRange(2, lc, keepL.length, 1).setValues(keepL.map(function (x) { return [x]; }));
+  }
   var bk = ss.getSheetByName('Bookings');
   if (bk && !ss.getSheetByName('Attractions')) bk.setName('Attractions');
   var bu = ss.getSheetByName('Budget');                    // 2.8: the Budget tab became Expenses
@@ -149,6 +174,38 @@ function migrate_(ss) {
       var c = bh.indexOf(x[0]); if (c >= 0 && bh.indexOf(x[1]) < 0) bu.getRange(1, c + 1).setValue(x[1]);
     });
   }
+}
+// 3.0: Shopping's Category became Product type, and what a thing is for (souvenir, gift...) got its own column.
+function sortShopping_(ss) {
+  var t = table_(ss.getSheetByName('Shopping'));
+  if (!t) return;
+  var pc = t.heads.indexOf('Product type') + 1, sc = t.heads.indexOf('Shop category') + 1;
+  if (!pc || !sc) return;
+  t.rows.forEach(function (r) {
+    var to = SHOP_FOR[r.v['Product type']];
+    if (!to) return;
+    if (!r.v['Shop category']) t.sh.getRange(r.r, sc).setValue(to);
+    t.sh.getRange(r.r, pc).setValue('');
+  });
+}
+// 3.0: Google Maps links kept in Notes or in the booking box go to the new Map link column. A note with other words is kept as it is.
+function moveMapLinks_(ss) {
+  ['Shopping', 'Attractions', 'Transport', 'Emergency'].forEach(function (name) {
+    var t = table_(ss.getSheetByName(name)), mc = t ? t.heads.indexOf('Map link') + 1 : 0;
+    if (!mc) return;
+    t.rows.forEach(function (r) {
+      if (r.v['Map link']) return;
+      var from = '', url = '';
+      ['Where to book (link)', 'Email / website'].forEach(function (h) { if (!url && isMap_(r.v[h]) && /^https?:\/\/\S+$/.test(String(r.v[h]).trim())) { url = String(r.v[h]).trim(); from = h; } });
+      if (!url) {
+        var maps = (String(r.v.Notes || '').match(/https?:\/\/\S+/g) || []).filter(isMap_);
+        if (maps.length !== 1) return;               // none, or several: yours to choose
+        url = maps[0]; if (String(r.v.Notes).trim() === url) from = 'Notes';
+      }
+      t.sh.getRange(r.r, mc).setValue(clean_(url));
+      if (from) t.sh.getRange(r.r, t.heads.indexOf(from) + 1).setValue('');
+    });
+  });
 }
 // Before 2.8 the day's hotels were items ("Hotel", "Start hotel"); now they are columns of Days.
 function moveOldHotels_(ss) {
@@ -196,6 +253,7 @@ function timer() {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return;
   try { reconcile_(); } finally { lock.releaseLock(); }
+  fillPlaces_(SpreadsheetApp.getActiveSpreadsheet(), 90000);
 }
 
 /** Opening the web address in a browser shows this line - a quick way to check the service is up. */
@@ -248,7 +306,7 @@ function pull_() {
     var rows = [];
     for (r = 1; r < lr; r++) {
       var v = {}, any = false;
-      for (c = 0; c < lc; c++) if (c !== idCol && heads[c] && vals[r][c] !== '') { v[heads[c]] = vals[r][c]; any = true; }
+      for (c = 0; c < lc; c++) if (c !== idCol && heads[c] && vals[r][c] !== '') { v[heads[c]] = vals[r][c]; if (heads[c] !== GEO) any = true; }
       if (!any) continue;
       var id = vals[r][idCol];
       if (!id) { id = newId_(); sh.getRange(r + 1, idCol + 1).setValue(id); }   // a row somebody typed straight into the sheet
@@ -270,6 +328,10 @@ function push_(ops) {
     if (idCol < 0) { skipped++; return; }
     var ids = lr > 1 ? sh.getRange(2, idCol + 1, lr - 1, 1).getDisplayValues().map(function (x) { return x[0]; }) : [];
     var at = ids.indexOf(String(op.rid)), v = op.v || {};
+    if (op.sheet === 'Shopping' && 'Category' in v && heads.indexOf('Category') < 0) {   // from a phone that still runs 2.9
+      if (SHOP_FOR[v.Category]) v['Shop category'] = SHOP_FOR[v.Category]; else v['Product type'] = v.Category;
+      delete v.Category;
+    }
     if (at < 0) {
       if (op.del) return;
       if (!op.isNew) { skipped++; return; }
@@ -302,9 +364,10 @@ function reconcile_() {
       var d = r.v[s.date] || '';
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
       var key = s.sheet + ':' + r.id, time = /^\d{1,2}:\d{2}$/.test(r.v[s.time] || '') ? pad_(r.v[s.time]) : '';
-      var link = s.link ? r.v[s.link] || '' : '', fixed = typeof s.part === 'function' ? s.part(r.v) : s.part;
+      var urls = (s.links || []).map(function (h) { return r.v[h] || ''; }).filter(String), map = urls.filter(isMap_)[0] || '';
+      var web = urls.filter(function (u) { return !isMap_(u); })[0] || '', fixed = typeof s.part === 'function' ? s.part(r.v) : s.part;
       want[key] = { Date: d, Time: time, Name: s.name(r.v) || '(no name)', Type: s.type, part: fixed || (time ? partOf_(time) : ''),
-        'Map link': isMap_(link) ? link : '', Website: link && !isMap_(link) ? link : '', Source: key, id: autoId_(s.sheet, r.id), t: t, r: r, s: s };
+        'Map link': map, Website: web, Source: key, id: autoId_(s.sheet, r.id), t: t, r: r, s: s };
       order.push(key);
     });
   });
@@ -374,6 +437,91 @@ function hotels_(ss) {
   });
 }
 
+// ---------------------------------------------------------------- where the places are
+// A row with a Google Maps link gets its position (hidden column _geo) and, inside Japan, its address in Japanese when that box is empty.
+// _geo = "lat,lng | link | the address written by this script". A new link is read again; an address you typed yourself is never replaced.
+// The links are opened without holding the lock, so the phones never wait for this.
+var PLACE_TABS = ['Hotels', 'Places', 'Food', 'Attractions', 'Shopping', 'Transport', 'Emergency'], AJ = 'Address (Japanese)';
+function fillPlaces_(ss, ms) {
+  var stop = Date.now() + ms, todo = [], done = 0, failed = 0;
+  PLACE_TABS.forEach(function (name) {
+    var t = table_(ss.getSheetByName(name));
+    if (!t || t.heads.indexOf(GEO) < 0 || t.heads.indexOf('Map link') < 0) return;
+    t.rows.forEach(function (r) {
+      var link = String(r.v['Map link'] || '').trim(), g = geoOf_(r.v[GEO]);
+      if (isMap_(link) && /^https?:\/\//i.test(link) && g.link !== link) todo.push({ tab: name, id: r.id, link: link });
+    });
+  });
+  for (var i = 0; i < todo.length && failed < 4 && Date.now() < stop; i++) {
+    var x = todo[i], p;
+    try { p = readPlace_(x.link); } catch (e) { p = null; }
+    if (!p) { failed++; continue; }                // no answer now: tried again in the next round
+    if (savePlace_(ss, x, p)) done++;
+  }
+  return { done: done, left: todo.length - done };
+}
+function geoOf_(s) { var a = String(s || '').split(' | '); return { at: a[0] || '', link: a[1] || '', addr: a[2] || '' }; }
+function savePlace_(ss, x, p) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return false;
+  try {
+    var t = table_(ss.getSheetByName(x.tab)), r = t && t.rows.filter(function (y) { return y.id === x.id; })[0];
+    if (!r || String(r.v['Map link'] || '').trim() !== x.link) return false;      // changed or deleted meanwhile
+    var old = geoOf_(r.v[GEO]), now = r.v[AJ] || '', ac = t.heads.indexOf(AJ), mine = !now || (old.addr && now === old.addr);
+    if (ac >= 0 && mine && now !== p.addr) t.sh.getRange(r.r, ac + 1).setValue(clean_(p.addr));
+    t.sh.getRange(r.r, t.heads.indexOf(GEO) + 1).setValue([p.at, x.link, mine ? p.addr : ''].join(' | '));
+    return true;
+  } finally { lock.releaseLock(); }
+}
+// -> {at: 'lat,lng' or '?' when the link has no place in it, addr: address in Japanese or ''}; null = could not be reached
+function readPlace_(link) {
+  var u = link, at = null, page = '';
+  for (var i = 0; i < 6; i++) {
+    at = pointFromUrl_(u);
+    if (at) break;
+    var next = null;
+    if (/^https?:\/\/([a-z0-9-]+\.)*(goo\.gl|google\.[a-z.]+)\//i.test(u)) {
+      var r = UrlFetchApp.fetch(u, { followRedirects: false, muteHttpExceptions: true }), hd = r.getHeaders();
+      next = hd.Location || hd.location;
+      if (!next) { if (r.getResponseCode() >= 429) return null; page = r.getContentText(); }
+    }
+    if (!next) break;
+    var c = /[?&]continue=([^&#]+)/.exec(next);    // Google's cookie page: the real address is inside
+    u = c && /consent\.google/i.test(next) ? decodeURIComponent(c[1]) : next;
+  }
+  var q = placeText_(u);
+  if (!at && !/,/.test(q)) {                       // only a name: the position of the small map picture on the page is surer than a search
+    var pm = /staticmap\?center=(-?\d+\.\d+)(?:%2C|,)(-?\d+\.\d+)/.exec(page);
+    if (pm) at = [parseFloat(pm[1]), parseFloat(pm[2])];
+  }
+  if (!at) {                                       // a name and address, no position: ask Google where it is
+    var g = q ? Maps.newGeocoder().setLanguage('ja').setRegion('jp').geocode(q) : null;
+    if (g && g.status && g.status !== 'OK' && g.status !== 'ZERO_RESULTS') return null;
+    var best = g && g.results && g.results[0];
+    if (!best) return { at: '?', addr: '' };
+    at = [best.geometry.location.lat, best.geometry.location.lng];
+  }
+  var addr = '';
+  if (inJapan_(at)) {
+    var b = Maps.newGeocoder().setLanguage('ja').reverseGeocode(at[0], at[1]);
+    if (b && b.status && b.status !== 'OK' && b.status !== 'ZERO_RESULTS') return null;
+    var hit = ((b && b.results) || []).filter(function (y) { return (y.types || []).indexOf('plus_code') < 0 && !/^[0-9A-Z]{4,8}\+/.test(y.formatted_address || ''); })[0];
+    addr = hit ? String(hit.formatted_address).replace(/^日本[、,]\s*/, '').replace(/\s+/g, ' ').trim() : '';
+  }
+  return { at: (+at[0]).toFixed(6) + ',' + (+at[1]).toFixed(6), addr: addr };
+}
+function pointFromUrl_(u) {
+  var m = /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(u) || /[?&](?:q|ll|query|center|destination)=(?:loc:)?(-?\d+\.\d+)(?:,|%2C)\+?(?:%20)?(-?\d+\.\d+)/i.exec(u) ||
+    /\/maps\/(?:search|place|dir)\/(-?\d+\.\d+),\+?(-?\d+\.\d+)/.exec(u) || /\/@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(u);
+  return m ? [parseFloat(m[1]), parseFloat(m[2])] : null;
+}
+function placeText_(u) {                           // "name, address" of a Maps address, or ''
+  var m = /\/maps\/place\/([^\/@?#]+)/.exec(u) || /[?&](?:q|query)=([^&#]+)/.exec(u);
+  if (!m) return '';
+  try { return decodeURIComponent(m[1].replace(/\+/g, ' ')).trim(); } catch (e) { return ''; }
+}
+function inJapan_(p) { return p[0] > 24 && p[0] < 46 && p[1] > 122.5 && p[1] < 154; }
+
 // ---------------------------------------------------------------- the Ideas inbox
 // Whatever was shared (a name, a link, or both) becomes one new row in the Ideas tab.
 function share_(req) {
@@ -433,7 +581,7 @@ function table_(sh) {
   if (idCol < 0) return null;
   for (var r = 1; r < vals.length; r++) {
     var v = {}, any = false;
-    for (var c = 0; c < lc; c++) if (c !== idCol && heads[c] && vals[r][c] !== '') { v[heads[c]] = vals[r][c]; any = true; }
+    for (var c = 0; c < lc; c++) if (c !== idCol && heads[c] && vals[r][c] !== '') { v[heads[c]] = vals[r][c]; if (heads[c] !== GEO) any = true; }
     if (!any) continue;
     var id = vals[r][idCol];
     if (!id) { id = newId_(); sh.getRange(r + 1, idCol + 1).setValue(id); }

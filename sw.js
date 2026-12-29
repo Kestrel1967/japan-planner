@@ -1,14 +1,28 @@
-/* Japan Planner - lets the app open with no internet.
-   Always tries the network first (so updates arrive at once) and falls back to the saved copy. */
-var CACHE = 'japan-planner-v11';
+/* Japan Planner - lets the app open at once, with or without internet.
+   The app's files are kept on the phone and always opened from there. When a new version is published, the browser sees that this file
+   changed, fetches all files of the new version into their own box, and only then offers it to the app ("Update ready").
+   BUILD must be the same as in app.js and must change with every release. */
+var BUILD = '3.0.1';
+var PREVIEW = /\/preview\//.test(self.location.pathname);        // the preview app keeps its files apart from the real app's
+var PREFIX = PREVIEW ? 'jp-preview-' : 'japan-planner-', CACHE = PREFIX + BUILD;
 var FILES = ['./', 'index.html', 'style.css', 'config.js', 'fflate.js', 'schema.js', 'xl.js', 'api.js', 'app.js', 'template.js', 'manifest.webmanifest', 'icon-192.png', 'icon-180.png'];
-self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); })); });
-self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });
+self.addEventListener('install', function (e) {
+  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES.map(function (f) { return new Request(f, { cache: 'reload' }); })); }));   // all or nothing
+});
+self.addEventListener('activate', function (e) {                 // the new version is in use: the boxes of older versions go
+  e.waitUntil(caches.keys().then(function (names) {
+    return Promise.all(names.filter(function (n) { return n.indexOf(PREFIX) === 0 && n !== CACHE; }).map(function (n) { return caches.delete(n); }));
+  }).then(function () { return self.clients.claim(); }));
+});
+self.addEventListener('message', function (e) {
+  if (e.data === 'build' && e.ports[0]) e.ports[0].postMessage(BUILD);
+  if (e.data === 'use') self.skipWaiting();
+});
 self.addEventListener('fetch', function (e) {
-  var url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;      // Microsoft and OneDrive calls go straight out
-  e.respondWith(fetch(e.request).then(function (r) {
-    if (r && r.ok) { var copy = r.clone(); caches.open(CACHE).then(function (c) { c.put(e.request, copy); }); }
-    return r;
-  }).catch(function () { return caches.match(e.request, { ignoreSearch: true }).then(function (m) { return m || caches.match('index.html'); }); }));
+  var url = new URL(e.request.url), base = new URL('./', self.location.href);
+  if (e.request.method !== 'GET' || url.origin !== base.origin || url.pathname.indexOf(base.pathname) !== 0) return;   // Google goes straight out
+  if (!PREVIEW && url.pathname.indexOf(base.pathname + 'preview') === 0) return;                                        // the preview app looks after itself
+  e.respondWith(caches.open(CACHE).then(function (c) {
+    return c.match(e.request.mode === 'navigate' ? 'index.html' : e.request, { ignoreSearch: true });
+  }).then(function (m) { return m || fetch(e.request); }));
 });

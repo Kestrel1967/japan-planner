@@ -1,10 +1,12 @@
 // v2.8 test server: the new script on an in-memory sheet, port given as argument. Optional "old" = start from the v2.7 layout.
-const http = require('http'), { SS, load, redirects } = require('./mock3');
-const port = +process.argv[2] || 8767, old = process.argv[3] === 'old';
+const http = require('http'), { SS, load, redirects, places } = require('./mock3');
+const port = +process.argv[2] || 8767, old = process.argv[3] === 'old', v29 = process.argv[3] === 'v29';
 const ss = new SS();
 let ctx;
-if (old) { ctx = load(ss, __dirname + '/Code_v27.gs'); ctx.setup(); } else { ctx = load(ss, __dirname + '/Code.gs'); ctx.setup(); }
+if (v29) { ctx = load(ss, __dirname + '/Code_v29.gs'); ctx.setup(); } else if (old) { ctx = load(ss, __dirname + '/Code_v27.gs'); ctx.setup(); } else { ctx = load(ss, __dirname + '/Code.gs'); ctx.setup(); }
 redirects['https://maps.app.goo.gl/ich'] = 'https://www.google.com/maps/place/Ichiran+Shibuya/@35.66,139.7,17z';
+['gracery', 'senso', 'ueno', 'soba', 'cam'].forEach((n, i) => { redirects['https://maps.app.goo.gl/' + n] = 'https://www.google.com/maps/place/X/data=!8m2!3d35.' + (61 + i) + '!4d139.7'; });
+redirects['https://maps.app.goo.gl/cdg'] = 'https://www.google.com/maps/place/CDG/data=!8m2!3d49.01!4d2.55';
 const key = ss.getSheetByName('_App').getRange('B1').getDisplayValue(); console.log('KEY', key);
 http.createServer((req, res) => {
   const H = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
