@@ -46,7 +46,7 @@ const days = ss.getSheetByName('Days'), it = ss.getSheetByName('Itinerary');
 console.log('Days heads:', days.heads().join(' | '));
 console.log('Itinerary heads:', it.heads().join(' | '));
 assert.deepStrictEqual(days.heads(), ['Day', 'Date', 'Weekday', 'Day type', 'Starts in', 'Start hotel', 'Ends in', 'End hotel', 'Est. cost', 'Actual cost', 'Currency', 'Notes', '_id']);
-assert.deepStrictEqual(it.heads().slice().sort(), ['Date', 'Time', 'Part', 'Name', 'Type', 'Map link', 'Website', 'Notes', 'Source', '_id'].sort());
+assert.deepStrictEqual(it.heads().slice().sort(), ['Address (Japanese)', '_geo', 'Date', 'Time', 'Part', 'Name', 'Type', 'Map link', 'Website', 'Notes', 'Source', '_id'].sort());
 const D = days.rows();
 assert.strictEqual(D.length, 23);
 assert.strictEqual(D[0]['End hotel'], 'Hotel Gracery');

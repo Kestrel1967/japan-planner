@@ -32,6 +32,9 @@ redirects[M + 'ueno'] = 'https://consent.google.com/ml?continue=' + encodeURICom
 add(old, 'Places', 'p2', { 'Place name': 'Test Park', 'Map link': M + 'park' });
 // Google's search echoes half of the address in English: the address of that spot is used instead
 redirects[M + 'inn'] = G + 'Inn,+1,+5-chome-1-25+Minamiaoyama,+Tokyo+107-0062/data=!4m2'; places['Inn, 1, 5-chome-1-25 Minamiaoyama, Tokyo 107-0062'] = [35.66, 139.71, '日本、〒107-0062 Tokyo, 港区Minamiaoyama, 5-chome−１−２５ １'];
+// items typed into a day: one with its Maps link in Website (from before 2.9), one with a normal website
+add(old, 'Itinerary', 'i1', { Date: '2027-04-09', Time: '13:00', Part: 'Afternoon', Name: 'Own walk', Type: 'Own', Website: M + 'cam' });
+add(old, 'Itinerary', 'i2', { Date: '2027-04-09', Part: 'Evening', Name: 'Own bar', Type: 'Own', Website: 'https://bar.example/' });
 add(old, 'Hotels', 'h2', { 'Hotel name': 'Inn', 'Map link': M + 'inn' });
 redirects[M + 'soba'] = G + 'Nowhere+Soba/data=!4m2'; redirects[M + 'down'] = 'DOWN';
 
@@ -83,4 +86,6 @@ assert.strictEqual(R('Hotels', 'h2')['Address (Japanese)'], '〒100-0001 東京�
 { const t = T('Hotels'), i = t.cells.findIndex(r => r && r.includes('h2')) + 1, half = '〒107-0062 Tokyo, 港区Minamiaoyama'; t._set(i, t.heads().indexOf('Address (Japanese)') + 1, half); t._set(i, t.heads().indexOf('_geo') + 1, '35.66,139.71 | ' + M + 'inn | ' + half); }
 ctx._fetched.length = 0; ctx.timer(); assert.deepStrictEqual(ctx._fetched, [M + 'inn']); assert(/東京都/.test(R('Hotels', 'h2')['Address (Japanese)'])); ctx._fetched.length = 0; ctx.timer(); assert.strictEqual(ctx._fetched.length, 0);
 ['東京都中野区', '〒142-0042 東京都品川区豊町２丁目１−３０ 品川区立戸越公園', '〒542-0074 大阪府大阪市中央区千日前１丁目９−２０ 千日前ビル 1F', '北海道札幌市', '神奈川県横浜市', '〒144-0041 東京都大田区羽田空港羽田空港 (HND)'].forEach(a => assert(ctx.jpGood_(a), a));
+{ const a = R('Itinerary', 'i1'), b = R('Itinerary', 'i2'); assert(a['Map link'] === M + 'cam' && !a.Website && /35\.11/.test(a['Address (Japanese)'])); assert(b.Website === 'https://bar.example/' && !b['Map link'] && !b['Address (Japanese)']); }
+assert(it().filter(r => r.Source).every(r => !r['Address (Japanese)'] && !r._geo), 'automatic rows keep their place in their own tab');
 console.log('V3.0 SHEET TESTS PASSED');

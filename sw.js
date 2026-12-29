@@ -2,7 +2,7 @@
    The app's files are kept on the phone and always opened from there. When a new version is published, the browser sees that this file
    changed, fetches all files of the new version into their own box, and only then offers it to the app ("Update ready").
    BUILD must be the same as in app.js and must change with every release. */
-var BUILD = '3.0.1';
+var BUILD = '3.0.2';
 var PREVIEW = /\/preview\//.test(self.location.pathname);        // the preview app keeps its files apart from the real app's
 var PREFIX = PREVIEW ? 'jp-preview-' : 'japan-planner-', CACHE = PREFIX + BUILD;
 var FILES = ['./', 'index.html', 'style.css', 'config.js', 'fflate.js', 'schema.js', 'xl.js', 'api.js', 'app.js', 'template.js', 'manifest.webmanifest', 'icon-192.png', 'icon-180.png'];

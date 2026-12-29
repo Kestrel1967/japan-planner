@@ -21,9 +21,9 @@ var SHOP_FOR = { 'Souvenirs': 'Souvenirs', 'Gifts': 'Gift' };   // old Shopping 
 //   date / time: the columns that place a row on a day; part: fixed part of the day (otherwise by hour)
 var SOURCES = [
   { sheet: 'Flights', type: 'Flight', part: 'Transport', date: 'Departure date', time: 'Departs (local)',
-    name: function (v) { return join_([v['From (airport)'], v['To (airport)']], ' → ') + (v['Flight no.'] ? ' · ' + v['Flight no.'] : ''); } },
+    name: function (v) { return join_([join_([v['From (airport)'], v['To (airport)']], ' → '), v['Flight no.']], ' · '); } },
   { sheet: 'Transport', type: 'Transport', part: intercity_, date: 'Date', time: 'Departs', links: ['Map link'],
-    name: function (v) { return join_([v.From, v.To], ' → ') + (v.Type ? ' · ' + v.Type : ''); } },
+    name: function (v) { return join_([join_([v.From, v.To], ' → '), v.Type], ' · '); } },
   { sheet: 'Attractions', type: 'Attraction', date: 'Visit date', time: 'Time', name: function (v) { return v.What || ''; }, links: ['Map link', 'Where to book (link)'] },
   { sheet: 'Food', type: 'Food', part: 'Food', date: 'Planned day', time: 'Planned time', name: function (v) { return v.Name || ''; }, links: ['Map link'] },
   { sheet: 'Places', type: 'Place', date: 'Planned day', time: 'Planned time', name: function (v) { return v['Place name'] || ''; }, links: ['Map link'] },
@@ -192,13 +192,13 @@ function sortShopping_(ss) {
 }
 // 3.0: Google Maps links kept in Notes or in the booking box go to the new Map link column. A note with other words is kept as it is.
 function moveMapLinks_(ss) {
-  ['Shopping', 'Attractions', 'Transport', 'Emergency'].forEach(function (name) {
+  ['Shopping', 'Attractions', 'Transport', 'Emergency', 'Itinerary'].forEach(function (name) {
     var t = table_(ss.getSheetByName(name)), mc = t ? t.heads.indexOf('Map link') + 1 : 0;
     if (!mc) return;
     t.rows.forEach(function (r) {
-      if (r.v['Map link']) return;
+      if (r.v['Map link'] || r.v.Source) return;
       var from = '', url = '';
-      ['Where to book (link)', 'Email / website'].forEach(function (h) { if (!url && isMap_(r.v[h]) && /^https?:\/\/\S+$/.test(String(r.v[h]).trim())) { url = String(r.v[h]).trim(); from = h; } });
+      ['Where to book (link)', 'Email / website', 'Website'].forEach(function (h) { if (!url && isMap_(r.v[h]) && /^https?:\/\/\S+$/.test(String(r.v[h]).trim())) { url = String(r.v[h]).trim(); from = h; } });
       if (!url) {
         var maps = (String(r.v.Notes || '').match(/https?:\/\/\S+/g) || []).filter(isMap_);
         if (maps.length !== 1) return;               // none, or several: yours to choose
@@ -443,13 +443,14 @@ function hotels_(ss) {
 // A row with a Google Maps link gets its position (hidden column _geo) and, inside Japan, its address in Japanese when that box is empty.
 // _geo = "lat,lng | link | the address written by this script | version of this reading". A new link is read again; an address you typed yourself is never replaced.
 // The links are opened without holding the lock, so the phones never wait for this.
-var PLACE_TABS = ['Hotels', 'Places', 'Food', 'Attractions', 'Shopping', 'Transport', 'Emergency'], AJ = 'Address (Japanese)';
+var PLACE_TABS = ['Hotels', 'Places', 'Food', 'Attractions', 'Shopping', 'Transport', 'Emergency', 'Itinerary'], AJ = 'Address (Japanese)';
 function fillPlaces_(ss, ms) {
   var stop = Date.now() + ms, todo = [], done = 0, failed = 0, why = '';
   PLACE_TABS.forEach(function (name) {
     var t = table_(ss.getSheetByName(name));
     if (!t || t.heads.indexOf(GEO) < 0 || t.heads.indexOf('Map link') < 0) return;
     t.rows.forEach(function (r) {
+      if (r.v.Source) return;                      // an automatic Itinerary row: its place is in its own tab
       var link = String(r.v['Map link'] || '').trim(), g = geoOf_(r.v[GEO]);
       if (isMap_(link) && /^https?:\/\//i.test(link) && (g.link !== link || (g.addr && !jpGood_(g.addr) && g.ver !== '2'))) todo.push({ tab: name, id: r.id, link: link });
     });

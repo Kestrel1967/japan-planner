@@ -10,6 +10,7 @@ def row(n,i): return [r for r in rows(n) if r.get('_id')==i][0]
 M='https://maps.app.goo.gl/'
 def add(s,i,**v): return {'sheet':s,'rid':i,'isNew':True,'v':v}
 post({'action':'push','ops':[
+ add('Itinerary','i1',**{'Date':'2027-04-08','Time':'14:30','Part':'Afternoon','Name':'Own walk','Type':'Own','Website':M+'gracery'}),
  add('Hotels','h1',**{'Hotel name':'Test Hotel','City':'Tokyo','Check-in':'2027-04-08','Check-out':'2027-04-12','Address (Japanese)':'〒100-0001 東京都千代田区千代田１丁目１−１ テストビル 2F'}),
  add('Places','p1',**{'Place name':'Ueno Park','City':'Tokyo','Category':'Garden / park','Planned day':'2027-04-08','Planned time':'10:00','Map link':M+'ueno','Nearest station':'Ueno'}),
  add('Food','f1',**{'Name':'Soba place','City':'Tokyo','Type':'Ramen / noodles','Planned day':'2027-04-08','Planned time':'12:30','Map link':M+'soba','Reservation needed?':'Yes'}),
@@ -18,7 +19,7 @@ post({'action':'push','ops':[
  add('Shopping','s2',**{'Item':'Chili oil','Category':'Food & snacks','City':'Tokyo'}),
  add('Attractions','a1',**{'What':'teamLab','Visit date':'2027-04-08','Time':'17:30','Where to book (link)':M+'senso','Status':'To book'}),
  add('Transport','t1',**{'From':'Mishima','To':'Kyoto','Type':'Shinkansen','Date':'2027-04-08','Departs':'11:00','Arrives':'13:00','Train name / no.':'Hikari 505'}),
- add('Flights','fl1',**{'Departure date':'2027-04-08','Airline':'Test Air','Departs (local)':'20:25','From (airport)':'CDG','To (airport)':'HND','Flight no.':'AF274','Arrival date':'2027-04-09','Arrives (local)':'17:20','Terminal':'5'}),
+ add('Flights','fl1',**{'Departure date':'2027-04-08','Airline':'Test Air','Departs (local)':'20:25','From (airport)':'CDG','To (airport)':'HND','Flight no.':'AF274','Arrival date':'2027-04-09','Arrives (local)':'17:20','Terminal':'5','Seats':'34B, 34C','Baggage allowance':'23Kg','Booking ref (PNR)':'ABC123','Status':'Paid'}),
  add('Flights','fl2',**{'Departure date':'2027-04-29','Airline':'Test Air','Departs (local)':'10:20','From (airport)':'HND','To (airport)':'CDG','Flight no.':'AF275','Terminal':'3'})]})
 def ok(c,t):
     print(('ok   ' if c else 'FAIL ')+t); 
@@ -31,7 +32,7 @@ async def main():
         g=await ctx.new_page(); g.on('pageerror',lambda e:errs.append(str(e)))
         T=lambda sel: g.inner_text(sel)
         toast=lambda: g.inner_text('#toast'); vis=lambda: g.is_visible('.sheetbox'); w=lambda ms: g.wait_for_timeout(ms)
-        await g.goto(B); await g.click('text=Connect to our trip sheet'); await g.fill('#pass',K); await g.click('.sheetbox button.primary'); await w(500)
+        await g.goto('about:blank'); await g.goto(B); await g.click('text=Connect to our trip sheet'); await g.fill('#pass',K); await g.click('.sheetbox button.primary'); await w(500)
         ok('old layout' in await toast(),'sheet not updated yet: a clear message, no data touched')
         ctl('upgrade=1'); ctl('timer=1')
         await g.click('.sheetbox button.primary'); await g.wait_for_selector('.blocks'); await w(300)
@@ -42,13 +43,13 @@ async def main():
         ok(await g.evaluate("(()=>{const m=document.querySelector('.main');return m.clientHeight===m.scrollHeight})()"),'Days fits 360x740')
         await g.screenshot(path='a_days.png')
         # the driver
-        await g.click('.drvbtn'); await w(150); t=await T('.driver'); ok('東京都千代田区' in t and '〒100-0001' in t and 'Test Hotel' in t,'taxi button: tonight\'s hotel in Japanese')
-        ok(await g.evaluate("(()=>{const o=document.getElementById('overlay');return o.scrollHeight<=o.clientHeight+1&&o.scrollWidth<=o.clientWidth})()"),'driver screen fits'); await g.screenshot(path='b_driver.png')
-        await g.click('text=Choose another place'); await w(150); t=await T('.sheetbox'); print(t.replace('\n',' | ')[:330]); await g.screenshot(path='c_pick.png')
-        ok('CDG' not in t and 'Mishima' in t and 'missing' in t,'list: itinerary without the Paris flight, missing address marked')
-        await g.click('.pmain >> text=Soba place'); await w(100); ok('テスト35.' in await T('.driver'),'address filled in from the Map link')
-        await g.click('text=Choose another place'); await g.click('text=Another day'); await g.click('.daybtn >> nth=21'); await w(100); await g.click('.pmain >> text=HND'); await w(100); ok('羽田空港' in await T('.driver') and '第3ターミナル' in await T('.driver'),'flight from Haneda: airport and terminal in Japanese')
-        await g.click('text=Choose another place'); await g.click('text=Search all saved places'); await g.fill('#drvsearch','camera'); await w(80); n=await g.locator('.plist .pmain').count(); ok(n==1,'search finds the camera shop'); await g.click('.plist .pmain'); await w(80); await g.click('[aria-label=Close]')
+        await g.click('.drvbtn'); await w(150); t=await T('.driver'); ok('東京都千代田区' in t and '〒100-0001' in t and 'Test Hotel' in t and '千代田\n１丁目１−１' in t,'taxi button: tonight\'s hotel in Japanese')
+        print('letters', await g.evaluate("getComputedStyle(document.querySelector('.jpbig')).fontSize")); ok(await g.evaluate("(()=>{const o=document.getElementById('overlay');return o.scrollHeight<=o.clientHeight+1&&o.scrollWidth<=o.clientWidth})()"),'driver screen fits'); await g.screenshot(path='b_driver.png')
+        await g.click('text=Another place'); await w(150); t=await T('.sheetbox'); print(t.replace('\n',' | ')[:330]); await g.screenshot(path='c_pick.png')
+        ok('CDG' not in t and 'Mishima' in t and 'missing' in t and 'Own walk' in t,'list: itinerary without the Paris flight, missing address marked')
+        await g.click('.pmain >> text=Soba place'); await w(100); ok('千代田区\nテスト\n35.' in await T('.driver'),'address filled in from the Map link')
+        await g.click('text=Another place'); await g.click('text=Another day'); await g.click('.daybtn >> nth=21'); await w(100); await g.click('.pmain >> text=HND'); await w(100); ok('羽田空港' in await T('.driver') and '第3ターミナル' in await T('.driver'),'flight from Haneda: airport and terminal in Japanese')
+        await g.click('text=Another place'); await g.click('text=Search all saved places'); await g.fill('#drvsearch','camera'); await w(80); n=await g.locator('.plist .pmain').count(); ok(n==1,'search finds the camera shop'); await g.click('.plist .pmain'); await w(80); await g.click('[aria-label=Close]')
         # quick view
         await g.click('.chip.sm >> text=Transport'); await w(150); await g.click('.pmain >> text=AF274'); await w(150); t=(await T('.sheetbox')).replace('\n',' | '); print(t[:300]); await g.screenshot(path='d_flight.png')
         ok(all(x in t for x in('Test Air','Terminal','Gate','HND 17:20 (+1)')) and 'Show the driver' not in t,'flight quick view')
@@ -67,8 +68,26 @@ async def main():
         await g.click('.undo'); await w(1200); ok(len(rows('Shopping'))==before,'Undo removes it again')
         await g.click('.cbody >> text=Chili oil'); await g.fill('#f_Notes','x'); await g.click('.sheetbox >> text=Cancel'); await w(700); ok('Notes' not in row('Shopping','s2'),'Cancel discards')
         await g.click('.cbody >> text=Chili oil'); await g.click('text=Delete this item'); await g.mouse.click(180,30); await w(700); ok(not await vis() and any(r['_id']=='s2' for r in rows('Shopping')),'outside a Delete question = No')
-        # Android back
-        await g.click('.cbody >> text=Chili oil'); await g.fill('#f_Notes','by back'); await g.evaluate('history.back()'); await w(1000); ok(not await vis() and row('Shopping','s2').get('Notes')=='by back','Android back saves and closes')
+        # Android back: window -> window before it -> section -> Days -> two quick presses leave
+        async def back(ms=450): await g.evaluate('history.back()'); await w(ms)
+        title=lambda: g.inner_text('.top h1')
+        await g.click('.cbody >> text=Chili oil'); await g.fill('#f_Notes','by back'); await back(1000); ok(not await vis() and row('Shopping','s2').get('Notes')=='by back','back in a changed form: saves and closes')
+        ok('Shopping' in await title(),'and stays in the section'); await back(); ok('Days' in await title(),'back in a section: Days')
+        await g.click('.dblock >> nth=1'); await w(100); await g.click('.pmain >> text=Own walk'); await w(150); t=await T('.sheetbox'); ok('Show the driver' in t,'typed-in item with a Maps link has the driver button'); await g.screenshot(path='j_own.png')
+        await g.click('text=Show the driver'); await w(150); ok('東京都千代田区' in await T('.driver'),'and its Japanese address'); await back(); ok('Google Maps link' in await T('.sheetbox'),'back from the driver: the item again'); await back(); ok('Afternoon' in await T('.sheetbox') and await g.locator('.sheetbox .pmain').count()>=2,'back: the list of the afternoon'); await back(); ok(not await vis() and 'Days' in await title(),'back: Days')
+        await g.click('.tab.more'); await g.click('text=Settings'); await w(100); await back(); ok('Days' in await title(),'back from Settings')
+        await back(200); ok('quickly' in await toast() and 'preview' in g.url,'on Days, one press only warns'); await w(2300); await back(200); ok('preview' in g.url,'a slow second press does not leave')
+        await g.touchscreen.tap(180,20); await w(200)
+        # the windows fit without scrolling
+        fit="(()=>{const o=document.getElementById('overlay'),b=o.querySelector('.sheetbox');return [o.scrollHeight-o.clientHeight,b.scrollHeight-b.clientHeight]})()"
+        async def fits(name):
+            f=await g.evaluate(fit); ok(max(f)<=1,name+' fits without scrolling '+str(f)); await g.screenshot(path='fit_'+name.split()[0]+'.png')
+        for vw,vh in((360,700),(390,763)):
+            await g.set_viewport_size({'width':vw,'height':vh}); await w(100)
+            await g.click('.chip.sm >> text=Transport'); await w(100); await g.click('.pmain >> text=AF274'); await w(150); await fits('flight quick view %d'%vw); await back()
+            await g.click('.pmain >> text=Mishima'); await w(150); await fits('train quick view %d'%vw); await back(); await g.click('text=Add to Transport'); await w(150); await fits('add-form %d'%vw); await back(); await back()
+        await g.set_viewport_size({'width':360,'height':740}); await w(100)
+        bar=await g.evaluate("(()=>{const m=document.querySelector('.main').getBoundingClientRect();const t=document.getElementById('toast');t.hidden=false;t.innerHTML='<span>Saved</span><button class=undo>Undo</button>';const r=t.getBoundingClientRect();t.hidden=true;return [r.bottom,m.top]})()"); ok(bar[0]<=bar[1]+1,'messages stay inside the top bar '+str(bar))
         # expense: something missing keeps the form
         await g.click('.tab[data-id=days]'); await g.click('.addexp'); await g.fill('input[data-h=Name]','Tea'); await g.click('.strip'); await w(150); ok(await vis() and 'price' in await toast(),'expense without a price: stays open and says so'); await g.fill('#f_Price','300'); await g.click('.strip'); await w(800); ok(any(r.get('Name')=='Tea' for r in rows('Expenses')),'then saves')
         # pick a saved place into a day, undo
@@ -83,5 +102,5 @@ async def main():
         await g.reload(); await g.wait_for_selector('.tabs'); await w(300); ok('waiting' in await T('#pill'),'still waiting after reopening offline')
         await ctx.set_offline(False); await w(1500); ok(row('Food','f2').get('Notes')=='typed offline' and await T('#pill')=='Saved','sent when internet is back')
         await g.set_viewport_size({'width':390,'height':763}); await g.click('.tab[data-id=days]'); await w(150); ok(await g.evaluate("(()=>{const m=document.querySelector('.main');return m.clientHeight===m.scrollHeight})()"),'Days fits 390x763')
-        ok(not errs,'no script errors '+str(errs)); await b.close(); print('FAILS',FAILS)
+        ok(not errs,'no script errors '+str(errs)); await g.set_viewport_size({'width':360,'height':740}); await g.touchscreen.tap(180,20); await w(200); await g.evaluate('setTimeout(()=>history.back(),0);setTimeout(()=>history.back(),300)'); await w(1200); ok('preview' not in g.url,'two quick presses leave the app'); await b.close(); print('FAILS',FAILS)
 asyncio.run(main())

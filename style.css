@@ -215,8 +215,23 @@ a.btn { color: var(--ink); text-decoration: none; }
 #overlay.full { padding-top: 0; background: #FFFFFF; }
 .sheetbox.driver { flex: 1 0 auto; min-height: 100%; margin: 0; border-radius: 0; padding-top: calc(14px + env(safe-area-inset-top)); }
 .drvhead { display: flex; align-items: center; justify-content: space-between; font-size: 18px; } .drvhead .round { width: 48px; height: 48px; }
-.jpmid { flex: 1 0 auto !important; display: flex; flex-direction: column; justify-content: center; gap: 18px; font-family: "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; }
-.jp1 { font-size: 21px; font-weight: 600; } .jp2 { font-size: 23px; font-weight: 600; line-height: 1.4; }
-.jpbig { font-size: min(9.6vw, 44px); font-weight: 800; line-height: 1.35; } .jpbig span { display: block; overflow-wrap: anywhere; } .jpbig .long { font-size: .82em; }
+.jpmid { flex: 1 0 auto !important; display: flex; flex-direction: column; justify-content: center; gap: 14px; font-family: "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; }
+.jp1 { font-size: 24px; font-weight: 700; } .jp2 { font-size: 27px; font-weight: 700; line-height: 1.35; }
+.jpbig { font-size: 40px; font-weight: 800; line-height: 1.22; } .jpbig span { display: table; white-space: nowrap; } .jpbig.wrap span { display: block; white-space: normal; overflow-wrap: anywhere; }
 .jpen { text-align: center; } .dsub { font-size: 14px; color: var(--mute); margin: 4px 0 -4px; } .pnote.miss { color: #8A5A00; }
 .sheetbox:not(.tinted):not(.form) > .pitem, .sheetbox .plist .pitem { border: 1px solid var(--line); }
+
+/* 3.0.2 */
+.row2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; } .row2 > .btn { padding: 8px; font-size: 16px; min-width: 0; } .row2 > .btn:only-child { grid-column: 1 / -1; } .row2 > [hidden] { display: none; }
+.row3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; } .row3 .btn { padding: 6px 4px; font-size: 14.5px; line-height: 1.2; min-width: 0; }
+.row2.links { align-items: start; }
+.hourrow { display: grid; grid-template-columns: 136px minmax(0,1fr); gap: 10px; align-items: start; } .hourrow input { padding-left: 10px; padding-right: 6px; min-width: 0; width: 100%; font-size: 17px; } .hourrow input::-webkit-calendar-picker-indicator { margin-left: 2px; padding: 0; width: 18px; }
+.sheetbox.form .dgrid { gap: 6px 14px; padding: 9px 14px; } .sheetbox.form .dgrid b { font-size: 16px; line-height: 1.25; } .sheetbox.form .dgrid .clabel { font-size: 12px; }
+.field textarea.slim { min-height: 62px; }
+/* messages take the place of the top bar for a moment, so nothing of the page is covered */
+#toast { left: 0; right: 0; top: 0; border-radius: 0; min-height: calc(44px + env(safe-area-inset-top)); padding: calc(3px + env(safe-area-inset-top)) 14px 3px; font-size: 15px; line-height: 1.25; }
+.undo { min-height: 38px; font-size: 16px; }
+/* not saved to the sheet yet */
+.waitdot { flex: none; width: 18px; height: 18px; border-radius: 50%; background: #FF2E93; box-shadow: 0 0 10px 3px rgba(255,46,147,.65); animation: glow 1.4s ease-in-out infinite alternate; }
+@keyframes glow { from { box-shadow: 0 0 5px 1px rgba(255,46,147,.45); } to { box-shadow: 0 0 14px 6px rgba(255,46,147,.8); } }
+@media (prefers-reduced-motion: reduce) { .waitdot { animation: none; } }

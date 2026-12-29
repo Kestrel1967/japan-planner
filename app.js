@@ -5,7 +5,7 @@
   'use strict';
   var SC = window.SCHEMA, TABS = SC.tabs, LS = window.localStorage;
   var app = document.getElementById('app'), overlay = document.getElementById('overlay'), toastEl = document.getElementById('toast');
-  var VERSION = '3.0', BUILD = '3.0.1';           // BUILD is the same as in sw.js; it changes with every release, preview ones too
+  var VERSION = '3.0', BUILD = '3.0.2';           // BUILD is the same as in sw.js; it changes with every release, preview ones too
 
   // ------------------------------------------------------------------ storage
   function sk(k) { return window.JP_PREVIEW ? k.replace(/^jp_/, 'jpv_') : k; }   // preview keeps its own data
@@ -215,25 +215,36 @@
     toastEl.appendChild(h('span', { text: msg }));
     if (undo) toastEl.appendChild(h('button', { type: 'button', class: 'undo', onclick: function () { toastEl.hidden = true; undo(); } }, ['Undo']));
     toastEl.hidden = false; clearTimeout(toastT);
-    toastT = setTimeout(function () { toastEl.hidden = true; }, undo ? 7000 : Math.max(3200, String(msg).length * 60));
+    toastT = setTimeout(function () { toastEl.hidden = true; }, undo ? 7000 : Math.max(3000, String(msg).length * 60));
   }
+  toastEl.addEventListener('click', function (e) { if (e.target.className !== 'undo') toastEl.hidden = true; });
   // A window over the page. Forms (cls 'form') keep a dark strip on top: tapping it saves what was changed and closes; with no change it just closes.
   // opt.always = the strip always saves; opt.cancel = it never saves
-  var sheetNow = null;
+  var sheetNow = null, STACK = [];
   function openSheet(nodes, cls, opt) {
     var form = cls === 'form', box = h('div', { class: 'sheetbox ' + (cls || '') }, nodes), strip = form ? h('button', { type: 'button', class: 'strip', onclick: outside }) : null;
+    // a window opened from another one: the first one is kept, so that "back" can return to it
+    var title = box.querySelector('h2'), key = (cls || '') + '|' + (title ? title.textContent : '');
+    if (sheetNow && !overlay.hidden) STACK.push({ c: sheetNow, cls: overlay.className, nodes: Array.prototype.slice.call(overlay.childNodes), top: overlay.scrollTop, in: sheetNow.box.scrollTop });
+    for (var i = 0; i < STACK.length; i++) if (STACK[i].c.key === key) { STACK.length = i; break; }   // returning to a window that is already open below
     overlay.textContent = ''; overlay.className = form ? 'isform' : cls === 'driver' ? 'full' : '';
     if (strip) overlay.appendChild(strip);
     overlay.appendChild(box); overlay.hidden = false; overlay.scrollTop = 0;
-    var c = sheetNow = { box: box, form: form, opt: opt || {}, start: form ? values(box) : '' };
+    var c = sheetNow = { key: key, box: box, form: form, opt: opt || {}, start: form ? values(box) : '' };
     if (form) {
       var label = function () { strip.textContent = willSave(c) ? 'Tap here to save and close' : 'Tap here to close'; };
       box.addEventListener('input', label); box.addEventListener('change', label); label();
     }
     toastEl.hidden = true;                         // an older message must not cover the new window
-    armBack();
+    syncBack();
   }
-  function closeSheet() { overlay.hidden = true; overlay.textContent = ''; sheetNow = null; }
+  function closeSheet() { overlay.hidden = true; overlay.textContent = ''; sheetNow = null; STACK = []; syncBack(); }
+  function backSheet() {                          // to the window before this one, or to the page
+    var w = STACK.pop();
+    if (!w) return closeSheet();
+    overlay.textContent = ''; overlay.className = w.cls; w.nodes.forEach(function (n) { overlay.appendChild(n); });
+    overlay.hidden = false; overlay.scrollTop = w.top; sheetNow = w.c; w.c.box.scrollTop = w.in; syncBack();
+  }
   function values(box) { return Array.prototype.map.call(box.querySelectorAll('input, select, textarea'), function (x) { return x.value; }).join('\u0002'); }
   function willSave(c) { return !c.opt.cancel && (c.opt.always || values(c.box) !== c.start); }
   function outside() {
@@ -252,14 +263,34 @@
   var onGrey = false;
   overlay.addEventListener('pointerdown', function (e) { onGrey = e.target === overlay; });
   overlay.addEventListener('click', guard(function (e) { if (e.target === overlay && onGrey) outside(); }));
-  // Android's back button closes the open window (the same as tapping outside) before it leaves the app
-  var ANDROID = /Android/i.test(navigator.userAgent), armed = false;
-  function armBack() { if (!ANDROID || armed) return; try { history.pushState({ jp: 1 }, ''); armed = true; } catch (e) { /* back leaves the app, as before */ } }
-  window.addEventListener('popstate', guard(function () {
-    armed = false;
-    if (!overlay.hidden) { outside(); if (!overlay.hidden) armBack(); }
-    else if (S.view === 'settings') { S.view = 'main'; render(); }
-    else toast('Press back again to leave the app');
+  // Android's back button goes to the last place: window -> the window or page before it -> Days. On Days, only two quick presses leave the app.
+  // The browser's history is kept exactly as deep as the place you are in: 1 step to stay in the app, 1 for a section, 1 for Settings, 1 per window.
+  var ANDROID = /Android/i.test(navigator.userAgent), depth = (history.state && history.state.jp) || 0, own = 0, leaving = 0, backT;
+  function syncBack() {
+    if (!ANDROID || leaving) return;
+    clearTimeout(backT);
+    backT = setTimeout(function () {
+      if (own || leaving || !S.mode) return;
+      var want = 1 + (S.tab !== 'days' ? 1 : 0) + (S.view === 'settings' ? 1 : 0) + (overlay.hidden ? 0 : STACK.length + 1);
+      try {
+        while (depth < want) history.pushState({ jp: depth + 1 }, '', location.href), depth++;
+        if (depth > want) { own = 1; history.go(want - depth); }
+      } catch (e) { /* back leaves the app, as in any web page */ }
+    }, 0);
+  }
+  function stay() { if (leaving) { clearTimeout(leaving); leaving = 0; } syncBack(); }
+  document.addEventListener('pointerup', stay, true); document.addEventListener('click', stay, true);
+  window.addEventListener('popstate', guard(function (e) {
+    if (!ANDROID) return;
+    depth = (e.state && e.state.jp) || 0;
+    if (own) { own = 0; syncBack(); return; }      // our own step after a window was closed by its button
+    if (!overlay.hidden) {
+      var c = sheetNow, first = c.box.querySelector('input, textarea');
+      if (c.form && willSave(c) && !(c.opt.always && first && !first.value.trim())) outside(); else backSheet();
+    } else if (S.view === 'settings') { S.view = 'main'; render(); }
+    else if (S.tab !== 'days') go('days');
+    else if (!depth) { toast('Press back again quickly to leave'); leaving = setTimeout(function () { leaving = 0; toastEl.hidden = true; syncBack(); }, 2000); return; }
+    syncBack();
   }));
   function showError(e) {
     var msg = (e && e.message) || String(e), nodes = [h('h2', { text: 'That did not work' }),
@@ -338,7 +369,7 @@
     if (S.sync === 'key') return askKey();
     if (S.update && S.sync === 'idle' && !S.ops.length) { applyUpdate(); return; }
     if (S.mode === 'local') { toast('Practice mode: data stays on this phone only'); return; }
-    if (S.sync === 'wait') toast('No internet. You see the trip as it was at ' + (lastTime() || 'the last sync') + '. Everything still works; changes are sent when there is internet.');
+    if (S.sync === 'wait') toast('No internet. Data from ' + (lastTime() || 'the last sync') + '. Changes are sent later.');
     else if (S.syncMsg && S.sync !== 'busy') toast(S.syncMsg);
     return sync(true);
   }
@@ -370,6 +401,7 @@
   }
 
   function render() {
+    syncBack();
     var keep = app.querySelector('.main'), top = keep ? keep.scrollTop : 0, nodes;
     if (!S.mode) nodes = setupView();
     else if (S.view === 'settings') nodes = frame('Settings', settingsView());
@@ -481,9 +513,9 @@
   // A row with a date in one of these sections has one Itinerary item (Source = "<tab>:<row id>"). Items without a Source are your own.
   var SRC = [
     { sheet: 'Flights', tab: 'flights', type: 'Flight', part: 'Transport', date: 'Departure date', time: 'Departs (local)',
-      name: function (v) { return [v['From (airport)'], v['To (airport)']].filter(Boolean).join(' → ') + (v['Flight no.'] ? ' · ' + v['Flight no.'] : ''); } },
+      name: function (v) { return [[v['From (airport)'], v['To (airport)']].filter(Boolean).join(' → '), v['Flight no.']].filter(Boolean).join(' · '); } },
     { sheet: 'Transport', tab: 'transport', type: 'Transport', part: intercity, date: 'Date', time: 'Departs', links: ['Map link'],
-      name: function (v) { return [v.From, v.To].filter(Boolean).join(' → ') + (v.Type ? ' · ' + v.Type : ''); } },
+      name: function (v) { return [[v.From, v.To].filter(Boolean).join(' → '), v.Type].filter(Boolean).join(' · '); } },
     { sheet: 'Attractions', tab: 'attractions', type: 'Attraction', date: 'Visit date', time: 'Time', links: ['Map link', 'Where to book (link)'], name: function (v) { return v.What || ''; } },
     { sheet: 'Food', tab: 'food', type: 'Food', part: 'Food', date: 'Planned day', time: 'Planned time', links: ['Map link'], name: function (v) { return v.Name || ''; } },
     { sheet: 'Places', tab: 'places', type: 'Place', date: 'Planned day', time: 'Planned time', links: ['Map link'], name: function (v) { return v['Place name'] || ''; } },
@@ -721,10 +753,16 @@
           if (c.o.web) inp(fWeb).value = c.o.web;
         }
       } }, [h('option', { value: '', text: 'Choose from your lists…' })].concat(groups));
-      nodes.push(h('div', { class: 'field' }, [h('label', { for: 'pick', text: 'Pick one you already saved' }), sel]));
-      nodes.push(h('p', { class: 'note', text: 'Or type your own below.' }));
+      nodes.push(h('div', { class: 'field' }, [h('label', { for: 'pick', text: 'Pick one you already saved, or type your own below' }), sel]));
     } else if (!rec) nodes.push(h('p', { class: 'note', text: 'Nothing saved in ' + p.from.map(function (id) { return byId(id).label; }).join(', ') + ' yet, so type it here.' }));
-    nodes = nodes.concat([fromLine, fName, fTime, fMap, fWeb, fNotes]);
+    if (rec) {                                     // an item you typed yourself: its links, and the taxi when it has a place on the map
+      var tx = driverFor('Itinerary', rec), lk = [bigLink('places', 'Map', v['Map link']), bigLink('route', 'Web', v.Website), tx ? btn([icon('taxi'), 'Show the driver'], '', function () {
+        if (sheetNow && willSave(sheetNow)) outside();
+        driverScreen(driverFor('Itinerary', fresh('Itinerary', rec)), S.day);
+      }) : null].filter(Boolean);
+      if (lk.length) nodes.push(h('div', { class: 'rowq' }, lk));
+    }
+    nodes = nodes.concat([fromLine, fName, h('div', { class: 'hourrow' }, [fTime, slimNotes(fNotes)]), h('div', { class: 'row2 links' }, [fMap, fWeb])]);
     nodes.push(btn('Save', 'primary block', function () {
       var time = padTime(inp(fTime).value.trim()) || inp(fTime).value.trim(), notes = inp(fNotes).value.trim();
       if (picked && picked.s) {
@@ -745,12 +783,16 @@
       else if (Object.keys(out).length) change('Itinerary', rec, out);
       done(); toast('Saved');
     }));
-    nodes.push(btn('Cancel', 'block', done));
-    if (rec) nodes.push(btn('Remove from this day', 'danger block', function () { change('Itinerary', rec, null, true); done(); toast('Removed'); }));
+    nodes.push(rec ? h('div', { class: 'row2' }, [btn('Cancel', '', done), btn('Remove from this day', 'danger', function () { change('Itinerary', rec, null, true); done(); toast('Removed'); })]) : btn('Cancel', 'block', done));
     openSheet(nodes, 'form');
   }
   function bigLink(ico, label, url) { return /^https?:\/\//i.test(url || '') ? h('a', { class: 'btn', href: url, target: '_blank', rel: 'noopener' }, [icon(ico), label]) : null; }
   function fresh(sheet, r) { return (S.data.sheets[sheet] || []).filter(function (x) { return x.id === r.id; })[0] || r; }
+  function slimNotes(f) {                         // a notes box of two lines that grows while you type
+    var a = f.querySelector('textarea');
+    if (a) { a.className = 'slim'; a.rows = 2; var grow = function () { a.style.height = 'auto'; a.style.height = Math.min(a.scrollHeight + 2, 220) + 'px'; }; a.addEventListener('input', grow); setTimeout(function () { if (a.value && a.isConnected) grow(); }, 0); }
+    return f;
+  }
   // the quick view of an item that comes from Places, Food, Attractions… : its hour lives there; notes and the part of the day live here
   function autoForm(day, p, rec, from, done) {
     var s = from.s, r = from.r, t = byId(s.tab), v = rec.v;
@@ -775,7 +817,7 @@
     }) : null].filter(Boolean);
     var nodes = [h('h2', { class: 'withico qh', style: 'background:' + t.tint, dir: 'auto' }, [icon(itemIcon(rec)), h('span', { text: v.Name || '(no name)' })]),
       h('p', { class: 'note', text: fmtDate(day.v.Date) + ' · from ' + t.label }),
-      cells.length ? h('div', { class: 'dgrid' }, cells) : null, links.length ? h('div', { class: 'rowq' }, links) : null, fTime, fNotes];
+      cells.length ? h('div', { class: 'dgrid' }, cells) : null, links.length ? h('div', { class: 'rowq' }, links) : null, h('div', { class: 'hourrow' }, [fTime, slimNotes(fNotes)])];
     nodes.push(btn('Save', 'primary block', function () {
       var time = padTime(inp(fTime).value.trim()) || inp(fTime).value.trim(), notes = inp(fNotes).value.trim();
       var o = {};
@@ -785,12 +827,10 @@
       if (notes !== (v.Notes || '')) setAuto(s, r, { Notes: notes });
       done(); toast('Saved');
     }));
-    nodes.push(btn('Open in ' + t.label, 'block', function () { editFields(s.sheet, r, null, t.label + ' · ' + (v.Name || ''), null, done); }));
-    nodes.push(btn('Cancel', 'block', done));
-    nodes.push(btn('Remove from this day', 'danger block', function () {
+    nodes.push(h('div', { class: 'row3' }, [btn('Cancel', '', done), btn('Open in ' + t.label, '', function () { editFields(s.sheet, r, null, t.label + ' · ' + (v.Name || ''), null, done); }), btn('Remove from day', 'danger', function () {
       var o = {}; o[s.date] = ''; o[s.time] = '';
       change(s.sheet, r, o); done(); toast('Removed from the day. It stays in ' + t.label + '.');
-    }));
+    })]));
     openSheet(nodes, 'form');
   }
 
@@ -804,10 +844,10 @@
   }
   // {name, addr, place, phone, map, sheet, r}, or null when there is nobody to show it to (a flight that leaves from outside Japan)
   function driverFor(sheet, r) {
-    if (!r) return null;
+    if (!r || (sheet === 'Itinerary' && !isMap(r.v['Map link']) && !isMap(r.v.Website) && !r.v[AJ])) return null;
     var v = r.v, t = TABS.filter(function (x) { return x.sheet === sheet; })[0], from = v[sheet === 'Flights' ? 'From (airport)' : 'From'];
-    var o = { sheet: sheet, r: r, tab: t.id, phone: sheet === 'Hotels' || sheet === 'Emergency' ? v.Phone || '' : '', map: cleanUrl(v['Map link'] || ''), addr: v[AJ] || '',
-      name: sheet === 'Transport' ? v.From || '' : sheet === 'Flights' ? v['From (airport)'] || '' : t.title.map(function (x) { return v[x] || ''; }).filter(Boolean).join(' ') };
+    var o = { sheet: sheet, r: r, tab: sheet === 'Itinerary' ? 'places' : t.id, phone: sheet === 'Hotels' || sheet === 'Emergency' ? v.Phone || '' : '', map: cleanUrl(v['Map link'] || (sheet === 'Itinerary' && v.Website) || ''), addr: v[AJ] || '',
+      name: sheet === 'Itinerary' ? v.Name || '' : sheet === 'Transport' ? v.From || '' : sheet === 'Flights' ? v['From (airport)'] || '' : t.title.map(function (x) { return v[x] || ''; }).filter(Boolean).join(' ') };
     if (o.map && !isMap(o.map)) o.map = '';
     if (sheet === 'Flights' || (sheet === 'Transport' && !o.addr)) o.place = airport(from, v.Terminal);
     if (sheet === 'Flights' && !o.place) return null;
@@ -820,29 +860,41 @@
     var s = String(addr).replace(/\s+/g, ' ').trim(), m = /〒?\s*(\d{3}-?\d{4})\s*/.exec(s), post = '';
     if (m) { post = '〒' + m[1]; s = (s.slice(0, m.index) + s.slice(m.index + m[0].length)).replace(/^[、,\s]+/, ''); }
     var cut = s.indexOf(' '), main = cut < 0 ? s : s.slice(0, cut), rest = cut < 0 ? '' : s.slice(cut + 1);
-    var c = /^(東京都|北海道|(?:京都|大阪)府|[^\s都道府県]{2,3}県)?((?:[^市区郡]{1,6}市[^市区町]{1,4}区)|(?:[^市区郡]{1,6}[市区郡]))?(.*)$/.exec(main);
-    var big = c ? [(c[1] || '') + (c[2] || ''), c[3] || ''].filter(Boolean) : [main];
+    var c = /^(東京都|北海道|(?:京都|大阪)府|[^\s都道府県]{2,3}県)?((?:[^市区郡]{1,6}市[^市区町]{1,4}区)|(?:[^市区郡]{1,6}[市区郡]))?(.*)$/.exec(main) || ['', '', '', main];
+    var n = /^([^0-9０-９]+)([0-9０-９].*)$/.exec(c[3] || ''), pc = (c[1] || '') + (c[2] || '');
+    var big = (pc.length > 7 ? [c[1], c[2]] : [pc]).concat(n ? [n[1], n[2]] : [c[3]]).filter(Boolean);   // short lines, so the letters can be big
     return { post: post, big: big, rest: rest };
   }
   function driverTonight(idx) {
     var d = days()[idx], row = d && d.v['End hotel'] ? hotelRow(d.v['End hotel']) : null;
     if (row) driverScreen(driverFor('Hotels', row), idx); else pickDriver(idx);
   }
+  function jpBig(lines) { return h('div', { class: 'jpbig' }, lines.map(function (t) { return h('span', { text: t }); })); }
+  // the letters are made as big as the phone allows: every line on one line, everything without scrolling
+  function fitBig() {
+    var box = overlay.querySelector('.jpbig'); if (!box) return;
+    var lines = box.querySelectorAll('span'), size = 76, wide = box.clientWidth;
+    function fits() { box.style.fontSize = size + 'px'; return overlay.scrollHeight <= overlay.clientHeight + 1 && Array.prototype.every.call(lines, function (l) { return l.offsetWidth <= wide; }); }
+    while (size > 22 && !fits()) size -= 2;
+    if (size <= 22) box.classList.add('wrap');
+  }
+  window.addEventListener('resize', fitBig);
   function driverScreen(x, idx) {
     if (!x) return pickDriver(idx);
     var mid = [], L = x.addr ? jpLines(x.addr) : null;
-    if (L) mid = [h('p', { class: 'jp1', text: 'この住所までお願いします。' }), h('div', { class: 'jpbig' }, L.big.map(function (t) { return h('span', { class: t.length > 11 ? 'long' : '', text: t }); })),
+    if (L) mid = [h('p', { class: 'jp1', text: 'この住所までお願いします。' }), jpBig(L.big),
       L.rest || L.post ? h('p', { class: 'jp2' }, [L.rest, L.rest && L.post ? h('br') : null, L.post]) : null];
-    else if (x.place) mid = [h('p', { class: 'jp1', text: 'こちらまでお願いします。' }), h('div', { class: 'jpbig' }, x.place.split(' ').map(function (t) { return h('span', { class: t.length > 11 ? 'long' : '', text: t }); }))];
+    else if (x.place) mid = [h('p', { class: 'jp1', text: 'こちらまでお願いします。' }), jpBig(x.place.split(' '))];
     if (L && x.phone) mid.push(h('p', { class: 'jp2', text: '電話 ' + x.phone }));
-    if (!mid.length) mid = [h('div', { class: 'jpbig' }, [h('span', { class: 'long', text: x.name })]),
+    if (!mid.length) mid = [h('div', { class: 'jpbig' }, [h('span', { text: x.name })]),
       h('p', { class: 'note warn', lang: 'en', text: 'The Japanese address is missing. ' + (x.map ? 'It is filled in from the Map link, usually within 15 minutes with internet.' : 'Add a Map link and it is filled in by itself, or type it.') }),
       btn('Add it now', 'block', function () { editFields(x.sheet, fresh(x.sheet, x.r), [AJ, 'Map link'], x.name, null, function () { driverScreen(driverFor(x.sheet, fresh(x.sheet, x.r)), idx); }); })];
-    openSheet([h('div', { class: 'drvhead' }, [h('b', { text: 'Show the driver' }), h('button', { type: 'button', class: 'round', 'aria-label': 'Close', onclick: closeSheet }, [icon('close')])]),
+    openSheet([h('div', { class: 'drvhead' }, [h('b', { text: 'Show the driver' }), h('button', { type: 'button', class: 'round', 'aria-label': 'Close', onclick: backSheet }, [icon('close')])]),
       h('p', { class: 'note', dir: 'auto', text: (x.sheet === 'Hotels' ? 'Hotel · ' : '') + x.name }),
       h('div', { class: 'jpmid', lang: 'ja' }, mid),
       L || x.place ? h('p', { class: 'note jpen', text: L ? '“To this address, please.”' : '“To here, please.”' }) : null,
-      btn('Choose another place', 'block', function () { pickDriver(idx); }), x.map ? bigLink('places', 'Open in Google Maps', x.map) : null], 'driver');
+      h('div', { class: 'row2' }, [btn('Another place', '', function () { pickDriver(idx); }), x.map ? bigLink('places', 'Google Maps', x.map) : null])], 'driver');
+    fitBig();
   }
   function driverRow(x, time, idx) {
     return h('div', { class: 'pitem' }, [h('button', { type: 'button', class: 'pmain', onclick: function () { driverScreen(x, idx); } }, [
@@ -851,7 +903,7 @@
   }
   function pickDriver(idx) {
     var list = days(), d = list[idx] || list[0], hot = d && hotelRow(d.v['End hotel'] || ''), hx = hot && driverFor('Hotels', hot);
-    var items = d ? dayItems(d.v.Date).map(function (r) { var f = sourceOf(r), x = f && driverFor(f.s.sheet, f.r); return x ? driverRow(x, padTime(r.v.Time) || '—', idx) : null; }).filter(Boolean) : [];
+    var items = d ? dayItems(d.v.Date).map(function (r) { var f = sourceOf(r), x = f ? driverFor(f.s.sheet, f.r) : driverFor('Itinerary', r); return x ? driverRow(x, padTime(r.v.Time) || '—', idx) : null; }).filter(Boolean) : [];
     openSheet([h('h2', { text: 'Where to?' }), hx ? h('h3', { class: 'dsub', text: 'Sleeping at' }) : null, hx ? driverRow(hx, '', idx) : null,
       d ? h('h3', { class: 'dsub', text: 'Itinerary · ' + fmtDate(d.v.Date) }) : null].concat(items.length ? items : [h('p', { class: 'note', text: 'Nothing with a place on this day.' })],
       [btn('Another day', 'block', function () { pickDay(list, function (i) { pickDriver(i); }, idx); }), btn('Search all saved places', 'block', function () { searchDriver(idx); }), btn('Close', 'block', closeSheet)]));
@@ -1015,7 +1067,7 @@
     rows.forEach(function (r) {
       var v = r.v, sub = [v.Date ? fmtDate(v.Date) + (v.Time ? ' ' + v.Time : '') : '', expCat(v), [v.City, v.Place].filter(Boolean).join(', '), v['Paid by']].filter(Boolean).join(' · ');
       var right = [h('span', { class: 'amt', text: v.Price ? money(parseFloat(String(v.Price).replace(/,/g, '')) || 0, v.Currency || 'JPY') : '' })];
-      if (r.wait) right.push(h('span', { class: 'waitdot', title: 'Waiting to be saved', text: '●' }));
+      if (r.wait) right.push(h('span', { class: 'waitdot', role: 'img', 'aria-label': 'Not saved to the sheet yet' }));
       body.push(h('div', { class: 'card' }, [h('button', { type: 'button', class: 'cbody', onclick: function () { expenseForm(r); } }, [h('span', { class: 'ctitle', dir: 'auto', text: v.Name || expCat(v) || '(no name)' }), h('span', { class: 'csub', dir: 'auto', text: sub })]), h('div', { class: 'cright' }, right)]));
     });
     body.push(h('div', { class: 'spacer' }));
@@ -1106,7 +1158,7 @@
     var right = [];
     if (t.amount) { var amt = v[t.amount[0]] || v[t.amount[1]]; if (amt) right.push(h('span', { class: 'amt', text: fmtNum(amt) + ' ' + (v[t.amount[2]] || '') })); }
     if (t.badge && v[t.badge]) right.push(h('span', { class: 'badge b-' + v[t.badge].toLowerCase().replace(/[^a-z]+/g, '-'), text: v[t.badge] }));
-    if (r.wait) right.push(h('span', { class: 'waitdot', title: 'Waiting to be saved', text: '●' }));
+    if (r.wait) right.push(h('span', { class: 'waitdot', role: 'img', 'aria-label': 'Not saved to the sheet yet' }));
     if (S.fresh[r.id]) right.unshift(h('span', { class: 'badge b-new', text: 'New' }));
     if (right.length) kids.push(h('div', { class: 'cright' }, right));
     return h('div', { class: 'card' + (done ? ' done' : '') + (S.fresh[r.id] ? ' fresh' : '') }, kids);
