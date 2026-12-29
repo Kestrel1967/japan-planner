@@ -62,9 +62,9 @@ function load(ss, file) {
     Utilities: { getUuid: () => require('crypto').randomUUID(), formatDate: (d) => d.toISOString().slice(0, 10) }, Logger: { log: x => console.log('[log]', x) },
     LockService: { getScriptLock: () => ({ waitLock() {}, tryLock() { return true; }, releaseLock() {} }) },
     ScriptApp: { getProjectTriggers: () => triggers.slice(), newTrigger: (fn) => chain({ create() { triggers.push({ getHandlerFunction: () => fn }); } }) },
-    UrlFetchApp: { fetch(u) { ctx._fetched.push(u); const loc = redirects[u]; if (loc === 'DOWN') throw new Error('Address unavailable'); return { getHeaders: () => loc ? { Location: loc } : {}, getResponseCode: () => loc ? 302 : 200, getContentText: () => pages[u] || '' }; } }, _fetched: [],
+    UrlFetchApp: { fetch(u) { ctx._fetched.push(u); const loc = redirects[u]; if (loc === 'DOWN') throw new Error('Address unavailable'); return { getHeaders: () => loc ? { Location: loc } : {}, getResponseCode: () => loc ? 302 : pages[u] === 429 ? 429 : 200, getContentText: () => pages[u] || '' }; } }, _fetched: [],
     Maps: { newGeocoder: () => { const g = { lang: '', setLanguage(l) { g.lang = l; return g; }, setRegion() { return g; },
-      geocode(q) { ctx._geocoded.push(q); const p = places[q]; return p ? { status: 'OK', results: [{ geometry: { location: { lat: p[0], lng: p[1] } } }] } : { status: 'ZERO_RESULTS', results: [] }; },
+      geocode(q) { ctx._geocoded.push(q); const p = places[q]; return p ? { status: 'OK', results: [{ geometry: { location: { lat: p[0], lng: p[1] } }, formatted_address: p[2] }] } : { status: 'ZERO_RESULTS', results: [] }; },
       reverseGeocode(a, b) { return { status: 'OK', results: [{ types: ['plus_code'], formatted_address: '8Q7X+22 東京都' }, { types: ['premise'], formatted_address: '日本、〒100-0001 東京都千代田区テスト' + a.toFixed(2) + (g.lang === 'ja' ? '' : 'EN') }] }; } }; return g; } }, _geocoded: [],
     ContentService: { MimeType: { JSON: 'json' }, createTextOutput: t => ({ text: t, setMimeType() { return this; } }) } };
   ctx._triggers = triggers;

@@ -140,7 +140,7 @@ function setup() {
   }
   reconcile_();
   var n = fillPlaces_(ss, 150000);
-  if (n.done || n.left) Logger.log('Map links read: ' + n.done + (n.left ? '. The other ' + n.left + ' follow by themselves in the next 15-minute rounds.' : '.'));
+  if (n.done || n.left) Logger.log('Map links read: ' + n.done + (n.left ? '. The other ' + n.left + ' follow by themselves in the next 15-minute rounds.' : '.') + (n.why ? ' Last problem: ' + n.why : ''));
   Logger.log('Setup finished. Passcode: ' + app.getRange('B1').getDisplayValue());
 }
 
@@ -443,7 +443,7 @@ function hotels_(ss) {
 // The links are opened without holding the lock, so the phones never wait for this.
 var PLACE_TABS = ['Hotels', 'Places', 'Food', 'Attractions', 'Shopping', 'Transport', 'Emergency'], AJ = 'Address (Japanese)';
 function fillPlaces_(ss, ms) {
-  var stop = Date.now() + ms, todo = [], done = 0, failed = 0;
+  var stop = Date.now() + ms, todo = [], done = 0, failed = 0, why = '';
   PLACE_TABS.forEach(function (name) {
     var t = table_(ss.getSheetByName(name));
     if (!t || t.heads.indexOf(GEO) < 0 || t.heads.indexOf('Map link') < 0) return;
@@ -452,13 +452,17 @@ function fillPlaces_(ss, ms) {
       if (isMap_(link) && /^https?:\/\//i.test(link) && g.link !== link) todo.push({ tab: name, id: r.id, link: link });
     });
   });
-  for (var i = 0; i < todo.length && failed < 4 && Date.now() < stop; i++) {
+  for (var i = 0; i < todo.length && failed < 6 && Date.now() < stop; i++) {
     var x = todo[i], p;
-    try { p = readPlace_(x.link); } catch (e) { p = null; }
+    try { p = readPlace_(x.link); } catch (e) { p = null; why = String((e && e.message) || e); }
     if (!p) { failed++; continue; }                // no answer now: tried again in the next round
     if (savePlace_(ss, x, p)) done++;
   }
-  return { done: done, left: todo.length - done };
+  if (todo.length) {                               // a short note in the _App tab, so a problem can be found later
+    var app = ss.getSheetByName(APP_TAB);
+    if (app) app.getRange(4, 1, 1, 2).setNumberFormat('@').setValues([['Map links, last round', Utilities.formatDate(new Date(), ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd HH:mm') + ': ' + done + ' read, ' + (todo.length - done) + ' left' + (why ? ' (' + why.slice(0, 300) + ')' : '')]]);
+  }
+  return { done: done, left: todo.length - done, why: why };
 }
 function geoOf_(s) { var a = String(s || '').split(' | '); return { at: a[0] || '', link: a[1] || '', addr: a[2] || '' }; }
 function savePlace_(ss, x, p) {
@@ -473,43 +477,46 @@ function savePlace_(ss, x, p) {
     return true;
   } finally { lock.releaseLock(); }
 }
-// -> {at: 'lat,lng' or '?' when the link has no place in it, addr: address in Japanese or ''}; null = could not be reached
+// -> {at: 'lat,lng' or '?' when the link has no place in it, addr: address in Japanese or ''}. Throws when Google gives no answer.
+// A link shared from a phone opens to .../maps/place/<name>, <address>/... without a position: the address is looked up, Google's page is not loaded.
 function readPlace_(link) {
   var u = link, at = null, page = '';
   for (var i = 0; i < 6; i++) {
     at = pointFromUrl_(u);
-    if (at) break;
+    if (at || /,/.test(placeText_(u))) break;
     var next = null;
     if (/^https?:\/\/([a-z0-9-]+\.)*(goo\.gl|google\.[a-z.]+)\//i.test(u)) {
       var r = UrlFetchApp.fetch(u, { followRedirects: false, muteHttpExceptions: true }), hd = r.getHeaders();
       next = hd.Location || hd.location;
-      if (!next) { if (r.getResponseCode() >= 429) return null; page = r.getContentText(); }
+      if (!next) { if (r.getResponseCode() >= 400) throw new Error('link answered ' + r.getResponseCode() + ' at step ' + (i + 1)); page = r.getContentText(); }
     }
     if (!next) break;
     var c = /[?&]continue=([^&#]+)/.exec(next);    // Google's cookie page: the real address is inside
     u = c && /consent\.google/i.test(next) ? decodeURIComponent(c[1]) : next;
   }
-  var q = placeText_(u);
+  var q = placeText_(u), addr = '';
   if (!at && !/,/.test(q)) {                       // only a name: the position of the small map picture on the page is surer than a search
     var pm = /staticmap\?center=(-?\d+\.\d+)(?:%2C|,)(-?\d+\.\d+)/.exec(page);
     if (pm) at = [parseFloat(pm[1]), parseFloat(pm[2])];
   }
   if (!at) {                                       // a name and address, no position: ask Google where it is
     var g = q ? Maps.newGeocoder().setLanguage('ja').setRegion('jp').geocode(q) : null;
-    if (g && g.status && g.status !== 'OK' && g.status !== 'ZERO_RESULTS') return null;
+    if (g && g.status && g.status !== 'OK' && g.status !== 'ZERO_RESULTS') throw new Error('address search answered ' + g.status);
     var best = g && g.results && g.results[0];
     if (!best) return { at: '?', addr: '' };
     at = [best.geometry.location.lat, best.geometry.location.lng];
+    if (inJapan_(at) && isAddr_(best)) addr = jpAddr_(best);
   }
-  var addr = '';
-  if (inJapan_(at)) {
+  if (!addr && inJapan_(at)) {
     var b = Maps.newGeocoder().setLanguage('ja').reverseGeocode(at[0], at[1]);
-    if (b && b.status && b.status !== 'OK' && b.status !== 'ZERO_RESULTS') return null;
-    var hit = ((b && b.results) || []).filter(function (y) { return (y.types || []).indexOf('plus_code') < 0 && !/^[0-9A-Z]{4,8}\+/.test(y.formatted_address || ''); })[0];
-    addr = hit ? String(hit.formatted_address).replace(/^日本[、,]\s*/, '').replace(/\s+/g, ' ').trim() : '';
+    if (b && b.status && b.status !== 'OK' && b.status !== 'ZERO_RESULTS') throw new Error('address search answered ' + b.status);
+    var hit = ((b && b.results) || []).filter(isAddr_)[0];
+    addr = hit ? jpAddr_(hit) : '';
   }
   return { at: (+at[0]).toFixed(6) + ',' + (+at[1]).toFixed(6), addr: addr };
 }
+function isAddr_(y) { return !!y.formatted_address && (y.types || []).indexOf('plus_code') < 0 && !/^[0-9A-Z]{4,8}\+/.test(y.formatted_address); }
+function jpAddr_(y) { return String(y.formatted_address).replace(/^日本[、,]\s*/, '').replace(/\s+/g, ' ').trim(); }
 function pointFromUrl_(u) {
   var m = /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(u) || /[?&](?:q|ll|query|center|destination)=(?:loc:)?(-?\d+\.\d+)(?:,|%2C)\+?(?:%20)?(-?\d+\.\d+)/i.exec(u) ||
     /\/maps\/(?:search|place|dir)\/(-?\d+\.\d+),\+?(-?\d+\.\d+)/.exec(u) || /\/@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(u);
@@ -518,7 +525,7 @@ function pointFromUrl_(u) {
 function placeText_(u) {                           // "name, address" of a Maps address, or ''
   var m = /\/maps\/place\/([^\/@?#]+)/.exec(u) || /[?&](?:q|query)=([^&#]+)/.exec(u);
   if (!m) return '';
-  try { return decodeURIComponent(m[1].replace(/\+/g, ' ')).trim(); } catch (e) { return ''; }
+  try { return decodeURIComponent(m[1].replace(/\+/g, ' ')).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/יפן\s*$/, 'Japan').trim(); } catch (e) { return ''; }
 }
 function inJapan_(p) { return p[0] > 24 && p[0] < 46 && p[1] > 122.5 && p[1] < 154; }
 

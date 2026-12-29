@@ -17,19 +17,27 @@ add(old, 'Food', 'f2', { Name: 'Soba', 'Map link': M + 'soba' });
 add(old, 'Food', 'f3', { Name: 'Down', 'Map link': M + 'down' });
 add(old, 'Emergency', 'e1', { Name: 'Embassy', 'Email / website': 'https://embassies.gov.il/tokyo' });
 const lists0 = ss.getSheetByName('Lists'); { const c = lists0.cells[0].indexOf('Shopping category') + 1; for (let r = 2; r < 60; r++) if (!lists0._get(r, c)) { lists0._set(r, c, 'Tools'); break; } }
-const count = () => Object.fromEntries(ss.sheets.map(s => [s.name, s.rows().length])), before = count();
+var count = () => Object.fromEntries(ss.sheets.map(s => [s.name, s.rows().length])), before;
 const G = 'https://www.google.com/maps/place/';
 redirects[M + 'cam'] = G + 'Cam/@35.10,139.10,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d35.111111!4d139.222222!16s';
 redirects[M + 'bowl'] = 'https://maps.google.com/?q=35.5,139.5';
-redirects[M + 'team'] = 'https://maps.google.com?q=teamLab+Planets,+6+Chome-1-16+Toyosu&ftid=0x1'; places['teamLab Planets, 6 Chome-1-16 Toyosu'] = [35.649, 139.789];
+redirects[M + 'team'] = 'https://maps.google.com?q=teamLab+Planets,+6+Chome-1-16+Toyosu&ftid=0x1'; places['teamLab Planets, 6 Chome-1-16 Toyosu'] = [35.649, 139.789, '日本、〒135-0061 東京都江東区豊洲６丁目１−１６'];
 redirects[M + 'pier'] = G + 'Pier/data=!4m2!3m1!1s0x5'; pages[G + 'Pier/data=!4m2!3m1!1s0x5'] = '<meta content="https://maps.google.com/maps/api/staticmap?center=35.0123%2C135.6789&zoom=15">';
 redirects[M + 'cdg'] = G + 'CDG/data=!8m2!3d49.0097!4d2.5479';
 redirects[M + 'hot1'] = G + 'hot1/data=!8m2!3d35.67!4d139.76';
 redirects[M + 'ueno'] = 'https://consent.google.com/ml?continue=' + encodeURIComponent(G + 'Ueno/@35.7,139.7,15z/data=!8m2!3d35.7123!4d139.7711') + '&gl=DE';
+// a link shared from a phone set to Hebrew: name and address, no position; Google refuses to show the page to scripts
+{ const long = G + 'Test+Park,+2+Chome-1-30+Yutakacho,+Tokyo+142-0042,+%D7%99%D7%A4%D7%9F%E2%80%AD/data=!4m2!3m1!1s0x1:0x2!18m1!1e1?utm_source=mstt_1&entry=gps';
+  redirects[M + 'park'] = long; pages[long] = 429; places['Test Park, 2 Chome-1-30 Yutakacho, Tokyo 142-0042, Japan'] = [35.61, 139.72, '日本、〒142-0042 東京都品川区豊町２丁目１−３０']; }
+add(old, 'Places', 'p2', { 'Place name': 'Test Park', 'Map link': M + 'park' });
 redirects[M + 'soba'] = G + 'Nowhere+Soba/data=!4m2'; redirects[M + 'down'] = 'DOWN';
 
 { const p = ss.getSheetByName('Places'), c = p.cells[0].indexOf('Planned day') + 1; p.fmt[c] = 'date'; p.cells[1][c - 1] = { serial: '46487', shown: '2027-04-10' }; }   // typed in the sheet: a real date
+before = count();
 const ctx = load(ss, __dirname + '/Code.gs'); ctx.setup(); ctx.setup();
+assert.strictEqual(ss.getSheetByName('Places').rows().find(r => r._id === 'p2')['Address (Japanese)'], '〒142-0042 東京都品川区豊町２丁目１−３０', 'shared from a phone');
+assert(!ctx._fetched.some(u => /google\.com\/maps\/place\/Test/.test(u)), 'the Google page itself is not opened');
+assert(/1 left \(Address unavailable\)/.test(ss.getSheetByName('_App').getRange('B4').getDisplayValue()), ss.getSheetByName('_App').getRange('B4').getDisplayValue());
 assert.strictEqual(ss.getSheetByName('Places').rows()[0]['Planned day'], '2027-04-10', 'a real date still reads the same');
 assert.deepStrictEqual(count(), Object.assign({}, before, { Lists: count().Lists }), 'no row lost or added');
 const T = n => ss.getSheetByName(n), R = (n, id) => T(n).rows().find(r => r._id === id);
@@ -48,7 +56,7 @@ assert(!L['Shopping category']); assert.deepStrictEqual(L['Shop category'], ['Id
 assert(!L['Product type'].includes('Gifts') && !L['Product type'].includes('Souvenirs') && L['Product type'].includes('Tools') && L['Product type'].includes('Electronics'));
 // positions and addresses
 assert(/^35\.111111,139\.222222 \| /.test(s1._geo)); assert.strictEqual(s1['Address (Japanese)'], '〒100-0001 東京都千代田区テスト35.11');
-assert(/35\.65/.test(a1['Address (Japanese)'])); assert(/35\.01/.test(a2['Address (Japanese)']));
+assert.strictEqual(a1['Address (Japanese)'], '〒135-0061 東京都江東区豊洲６丁目１−１６'); assert(/35\.01/.test(a2['Address (Japanese)']));
 assert(!R('Transport', 't1')['Address (Japanese)'] && /^49\.0/.test(R('Transport', 't1')._geo), 'Paris: position only');
 assert.strictEqual(R('Hotels', 'h1')['Address (Japanese)'], '〒100-0001 自分で書いた住所', 'typed address kept');
 assert(/35\.71/.test(R('Places', 'p1')['Address (Japanese)']), 'cookie page');
