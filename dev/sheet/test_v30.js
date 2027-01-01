@@ -48,7 +48,7 @@ assert.strictEqual(ss.getSheetByName('Places').rows()[0]['Planned day'], '2027-0
 assert.deepStrictEqual(count(), Object.assign({}, before, { Lists: count().Lists }), 'no row lost or added');
 const T = n => ss.getSheetByName(n), R = (n, id) => T(n).rows().find(r => r._id === id);
 assert.deepStrictEqual(T('Shopping').heads().slice(0, 10), ['Item', 'Shop category', 'Product type', 'For whom', 'Shop / brand', 'City', 'District / ward', 'Neighbourhood', 'Map link', 'Address (Japanese)']);
-assert.deepStrictEqual(T('Shopping').heads().slice(-3), ['Notes', '_geo', '_id']);
+assert.deepStrictEqual(T('Shopping').heads().slice(-4), ['Notes', '_geo', 'Archived', '_id']);
 let s1 = R('Shopping', 's1'); assert.strictEqual(s1['Shop category'], 'Gift'); assert(!s1['Product type'] && !s1.Notes); assert.strictEqual(s1['Map link'], M + 'cam');
 let s2 = R('Shopping', 's2'); assert(!s2['Map link'] && /Three shops/.test(s2.Notes)); assert.strictEqual(s2['Product type'], 'Food & snacks');
 let s3 = R('Shopping', 's3'); assert.strictEqual(s3['Shop category'], 'Souvenirs'); assert.strictEqual(s3['Map link'], M + 'bowl'); assert.strictEqual(s3.Notes, 'Nice one ' + M + 'bowl');

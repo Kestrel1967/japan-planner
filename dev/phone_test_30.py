@@ -58,7 +58,7 @@ async def main():
         await g.click('.strip'); await w(900); ok(row('Flights','fl1').get('Gate')=='B22','tap outside saved the gate'); ok('Undo' in await toast(),'Undo offered')
         await g.click('.undo'); await w(1200); ok('Gate' not in row('Flights','fl1'),'Undo put it back'); ok(not await vis(),'window closed after Undo')
         # shopping
-        await g.click('.tab.more'); await w(120); await g.screenshot(path='e_more.png'); tints=await g.eval_on_selector_all('.gridbtn','e=>e.map(x=>x.style.background)'); ok(len(set(tints))==17,'17 different colours')
+        await g.click('.tab.more'); await w(120); await g.screenshot(path='e_more.png'); tints=await g.eval_on_selector_all('.gridbtn','e=>e.map(x=>x.style.background)'); ok(len(set(tints))==18,'18 different colours')
         await g.click('.gridbtn >> text=Shopping'); await w(150); await g.screenshot(path='f_shop.png'); t=await T('.main'); ok('Gift · Tokyo' in t,'old Gifts became Shop category Gift')
         pills=await g.eval_on_selector_all('.tab .ico','e=>e.filter(x=>getComputedStyle(x).backgroundColor!=="rgba(0, 0, 0, 0)").length'); ok(pills==1,'only the current section has a colour pill')
         await g.click('.cbody >> text=Camera shop'); await w(120); ok(await g.input_value('#f_Map_link')==M+'cam' and await g.input_value('#f_Notes')=='','map link moved out of Notes'); await g.screenshot(path='g_item.png')
@@ -67,7 +67,7 @@ async def main():
         await g.click('.fab'); await g.fill('#f_Item','Bowl'); await g.select_option('#f_Shop_category','For me'); await g.click('.strip'); await w(900); ok(len(rows('Shopping'))==before+1,'new item saved by tapping outside')
         await g.click('.undo'); await w(1200); ok(len(rows('Shopping'))==before,'Undo removes it again')
         await g.click('.cbody >> text=Chili oil'); await g.fill('#f_Notes','x'); await g.click('.sheetbox >> text=Cancel'); await w(700); ok('Notes' not in row('Shopping','s2'),'Cancel discards')
-        await g.click('.cbody >> text=Chili oil'); await g.click('text=Delete this item'); await g.mouse.click(180,30); await w(700); ok(not await vis() and any(r['_id']=='s2' for r in rows('Shopping')),'outside a Delete question = No')
+        await g.click('.cbody >> text=Chili oil'); await g.click('.sheetbox .btn.danger'); await g.mouse.click(180,30); await w(700); ok(not await vis() and any(r['_id']=='s2' for r in rows('Shopping')),'outside a Delete question = No')
         # Android back: window -> window before it -> section -> Days -> two quick presses leave
         async def back(ms=450): await g.evaluate('history.back()'); await w(ms)
         title=lambda: g.inner_text('.top h1')
@@ -97,7 +97,7 @@ async def main():
         # offline
         await w(600); await g.evaluate("navigator.serviceWorker.ready.then(()=>1)"); await w(800)
         await ctx.set_offline(True); await w(200); ok((await T('#pill')).startswith('Offline · '),'label says Offline and the time')
-        await g.reload(); await g.wait_for_selector('.tabs'); ok('3.0' in await g.evaluate("(async()=>(await (await fetch('app.js')).text()).match(/VERSION = '([^']*)'/)[1])()"),'opens offline'); await w(300)
+        await g.reload(); await g.wait_for_selector('.tabs'); ok('3.1' in await g.evaluate("(async()=>(await (await fetch('app.js')).text()).match(/VERSION = '([^']*)'/)[1])()"),'opens offline'); await w(300)
         await g.click('.tab[data-id=food]'); await g.click('.cbody >> text=No link'); await g.fill('#f_Notes','typed offline'); await g.click('.strip'); await w(300); ok('waiting' in await T('#pill'),'change waits'); await g.screenshot(path='i_offline.png')
         await g.reload(); await g.wait_for_selector('.tabs'); await w(300); ok('waiting' in await T('#pill'),'still waiting after reopening offline')
         await ctx.set_offline(False); await w(1500); ok(row('Food','f2').get('Notes')=='typed offline' and await T('#pill')=='Saved','sent when internet is back')

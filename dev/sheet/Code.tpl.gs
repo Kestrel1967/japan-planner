@@ -12,6 +12,8 @@ var DEF = __DEF__;
 
 var ID = '_id';            // hidden column that gives every row a permanent name
 var GEO = '_geo';          // hidden column: where a place is (made from its Map link)
+var ARCH = 'Archived';     // hidden column: starts with "Yes" when an item was put in the archive
+var VERSION = '3.1';       // the phones look at this to know what this script can do
 var APP_TAB = '_App';      // holds the passcode
 var TRIP_START = [2027, 4, 8], TRIP_DAYS = 23;
 var REPLACE_LISTS = ['Day part'];
@@ -101,7 +103,7 @@ function setup() {
       });
     }
     sh.hideColumns(hs.indexOf(ID) + 1);
-    if (hs.indexOf(GEO) >= 0) sh.hideColumns(hs.indexOf(GEO) + 1);
+    [GEO, ARCH].forEach(function (x) { if (hs.indexOf(x) >= 0) sh.hideColumns(hs.indexOf(x) + 1); });
     styleHeader_(sh, hs.length, d.color);
     sh.setTabColor(d.color);
     if (d.name === 'Days' && sh.getLastRow() < 2) {
@@ -270,10 +272,13 @@ function doPost(e) {
     try { req = JSON.parse(e.postData.contents); } catch (x) { req = e.parameter || {}; }   // the iPhone Shortcut may send a plain form
     if (!keyOk_(req.key)) return json_({ error: 'key' });
     if (req.action === 'resolve') return json_({ name: resolveName_(String(req.url || '')) });
+    if (req.action === 'where') return json_(where_(parseFloat(req.lat), parseFloat(req.lng)));
+    if (req.action === 'translate') return json_({ ja: LanguageApp.translate(String(req.text || '').slice(0, 400), '', 'ja') });
+    if (req.action === 'rate') return json_({ rate: rate_() });
     var lock = LockService.getScriptLock();
     lock.waitLock(25000);                         // one phone at a time, so two saves never collide
     try {
-      var res = {};
+      var res = { script: VERSION };
       if (req.share != null) return json_(share_(req));   // something sent from a phone's Share menu
       if (req.action === 'push') {
         res.skipped = push_(req.ops || []);
@@ -308,7 +313,7 @@ function pull_() {
     var rows = [];
     for (r = 1; r < lr; r++) {
       var v = {}, any = false;
-      for (c = 0; c < lc; c++) if (c !== idCol && heads[c] && vals[r][c] !== '') { v[heads[c]] = vals[r][c]; if (heads[c] !== GEO) any = true; }
+      for (c = 0; c < lc; c++) if (c !== idCol && heads[c] && vals[r][c] !== '') { v[heads[c]] = vals[r][c]; if (heads[c] !== GEO && heads[c] !== ARCH) any = true; }
       if (!any) continue;
       var id = vals[r][idCol];
       if (!id) { id = newId_(); sh.getRange(r + 1, idCol + 1).setValue(id); }   // a row somebody typed straight into the sheet
@@ -364,6 +369,7 @@ function reconcile_() {
     if (!t) return;
     t.rows.forEach(function (r) {
       var d = r.v[s.date] || '';
+      if (archived_(r.v)) return;                  // in the archive: off the Itinerary until it is brought back
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
       var key = s.sheet + ':' + r.id, time = /^\d{1,2}:\d{2}$/.test(r.v[s.time] || '') ? pad_(r.v[s.time]) : '';
       var urls = (s.links || []).map(function (h) { return r.v[h] || ''; }).filter(String), map = urls.filter(isMap_)[0] || '';
@@ -423,9 +429,10 @@ function sortItinerary_(sh) {                  // by day, then hour; items witho
 function hotels_(ss) {
   var days = table_(ss.getSheetByName('Days')), hot = table_(ss.getSheetByName('Hotels'));
   if (!days || !hot) return;
-  var stays = hot.rows.map(function (r) { return { name: r.v['Hotel name'] || '', ci: r.v['Check-in'] || '', co: r.v['Check-out'] || '' }; })
+  var stays = hot.rows.filter(function (r) { return !archived_(r.v); }).map(function (r) { return { name: r.v['Hotel name'] || '', ci: r.v['Check-in'] || '', co: r.v['Check-out'] || '' }; })
     .filter(function (s) { return s.name && /^\d{4}-\d{2}-\d{2}$/.test(s.ci) && /^\d{4}-\d{2}-\d{2}$/.test(s.co) && s.co > s.ci; });
   var dated = {}; stays.forEach(function (s) { dated[s.name] = 1; });
+  hot.rows.forEach(function (r) { if (archived_(r.v)) dated[r.v['Hotel name'] || ''] = 1; });      // a hotel in the archive leaves its days too
   var cs = days.heads.indexOf('Start hotel'), ce = days.heads.indexOf('End hotel');
   days.rows.forEach(function (r) {
     var d = r.v.Date || '';
@@ -536,6 +543,23 @@ function placeText_(u) {                           // "name, address" of a Maps 
 }
 function inJapan_(p) { return p[0] > 24 && p[0] < 46 && p[1] > 122.5 && p[1] < 154; }
 
+// ---------------------------------------------------------------- small services for the phones (nothing is saved in the sheet)
+// "Where am I?": the address of a position, in Japanese and in English
+function where_(lat, lng) {
+  if (isNaN(lat) || isNaN(lng)) return { ja: '', en: '' };
+  function near(lang) {
+    var b = Maps.newGeocoder().setLanguage(lang).reverseGeocode(lat, lng), list = ((b && b.results) || []).filter(isAddr_);
+    return { first: list[0] ? jpAddr_(list[0]) : '', good: list.map(jpAddr_).filter(jpGood_)[0] || '' };
+  }
+  var j = near('ja');
+  return { ja: j.good || j.first, en: near('en').first };
+}
+// how much 1 yen is in shekels, dollars and euros
+function rate_() {
+  var j = JSON.parse(UrlFetchApp.fetch('https://open.er-api.com/v6/latest/JPY', { muteHttpExceptions: true }).getContentText()), r = j.rates || {};
+  return r.ILS ? { ILS: r.ILS, USD: r.USD, EUR: r.EUR } : null;
+}
+
 // ---------------------------------------------------------------- the Ideas inbox
 // Whatever was shared (a name, a link, or both) becomes one new row in the Ideas tab.
 function share_(req) {
@@ -595,7 +619,7 @@ function table_(sh) {
   if (idCol < 0) return null;
   for (var r = 1; r < vals.length; r++) {
     var v = {}, any = false;
-    for (var c = 0; c < lc; c++) if (c !== idCol && heads[c] && vals[r][c] !== '') { v[heads[c]] = vals[r][c]; if (heads[c] !== GEO) any = true; }
+    for (var c = 0; c < lc; c++) if (c !== idCol && heads[c] && vals[r][c] !== '') { v[heads[c]] = vals[r][c]; if (heads[c] !== GEO && heads[c] !== ARCH) any = true; }
     if (!any) continue;
     var id = vals[r][idCol];
     if (!id) { id = newId_(); sh.getRange(r + 1, idCol + 1).setValue(id); }
@@ -603,6 +627,7 @@ function table_(sh) {
   }
   return { sh: sh, heads: heads, rows: rows };
 }
+function archived_(v) { return /^yes/i.test(v[ARCH] || ''); }
 function partOf_(t) { var h = parseInt(t, 10); return h < 12 ? 'Morning' : h < 17 ? 'Afternoon' : 'Evening'; }
 function pad_(t) { var m = /^(\d{1,2}):(\d{2})$/.exec(t); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : t; }
 function isMap_(u) { return /(^|\.)google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps|maps\.google\.|maps\.apple\./i.test(u || ''); }

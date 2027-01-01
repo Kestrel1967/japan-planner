@@ -46,4 +46,12 @@
       .then(function (r) { clearTimeout(timer); return r.ok ? r.json() : {}; })
       .then(function (j) { return (j && typeof j.name === 'string') ? j.name : ''; }, function () { clearTimeout(timer); return ''; });
   };
+  // the small services of the sheet's script (3.1): 'where', 'translate', 'rate'
+  A.ask = function (action, more) {
+    if (!A.url() || !A.key()) return Promise.reject(err('The app is not connected to the Google Sheet.', 'key'));
+    var ctl = root.AbortController ? new AbortController() : null, timer = ctl ? setTimeout(function () { ctl.abort(); }, 20000) : 0;
+    return fetch(A.url(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow', signal: ctl ? ctl.signal : undefined, body: JSON.stringify(Object.assign({ key: A.key(), action: action }, more)) })
+      .then(function (r) { clearTimeout(timer); return r.json(); }, function () { clearTimeout(timer); throw err('No internet connection.', 'offline'); })
+      .then(function (j) { if (j.error) throw err(j.message || j.error, 'server'); return j; });
+  };
 })(window);

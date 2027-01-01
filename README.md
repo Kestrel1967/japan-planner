@@ -88,6 +88,6 @@ After editing `Code.gs`: Deploy > Manage deployments > pencil > Version: New ver
 Running `setup` again is safe; it never deletes data.
 
 ## Files
-`index.html` page · `style.css` looks · `app.js` screens · `api.js` talks to the Google Sheet · `schema.js` tabs and columns ·
+`index.html` page · `style.css` looks · `app.js` screens · `api.js` talks to the Google Sheet · `map.js` + `lib/` (MapLibre GL JS, PMTiles; BSD-3-Clause) the map, street data © OpenStreetMap contributors · `schema.js` tabs and columns ·
 `config.js` the web app address · `xl.js` + `fflate.js` (MIT) + `template.js` build the Excel copy · `sw.js` offline start and app updates ·
 icons and `manifest.webmanifest` for the Home Screen · `Code.gs` goes into the Google Sheet (not used by the page itself).
